@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/insei/valigo/shared"
 )
@@ -103,17 +102,51 @@ func (i *BaseConfigurator) MinLen(minLen int) *BaseConfigurator {
 	return i
 }
 
+func hasMinRunes(v string, minLen int) bool {
+	if minLen <= 0 {
+		return true
+	}
+	if len(v) < minLen {
+		return false
+	}
+	n := 0
+	for range v {
+		n++
+		if n == minLen {
+			return true
+		}
+	}
+	return false
+}
+
+func hasMaxRunes(v string, maxLen int) bool {
+	if maxLen < 0 {
+		return false
+	}
+	if len(v) <= maxLen {
+		return true
+	}
+	n := 0
+	for range v {
+		n++
+		if n > maxLen {
+			return false
+		}
+	}
+	return true
+}
+
 // MinRunes checks if the string has at least minLen characters, unlike MinLen it counts runes, not bytes.
 func (i *BaseConfigurator) MinRunes(minLen int) *BaseConfigurator {
 	i.f.Schema("minLength", minLen)
-	i.f.CheckMsg(func(v string) bool { return len(v) >= minLen && utf8.RuneCountInString(v) >= minLen }, shared.M("string.min_runes", minLengthLocaleKey, shared.P("min", minLen)))
+	i.f.CheckMsg(func(v string) bool { return hasMinRunes(v, minLen) }, shared.M("string.min_runes", minLengthLocaleKey, shared.P("min", minLen)))
 	return i
 }
 
 // MaxRunes checks if the string has no more than maxLen characters, unlike MaxLen it counts runes, not bytes.
 func (i *BaseConfigurator) MaxRunes(maxLen int) *BaseConfigurator {
 	i.f.Schema("maxLength", maxLen)
-	i.f.CheckMsg(func(v string) bool { return len(v) <= maxLen || utf8.RuneCountInString(v) <= maxLen }, shared.M("string.max_runes", maxLengthLocaleKey, shared.P("max", maxLen)))
+	i.f.CheckMsg(func(v string) bool { return hasMaxRunes(v, maxLen) }, shared.M("string.max_runes", maxLengthLocaleKey, shared.P("max", maxLen)))
 	return i
 }
 

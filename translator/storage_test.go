@@ -24,7 +24,7 @@ func TestInMemStorageMerge(t *testing.T) {
 func TestInMemStorageMergeWithoutTranslations(t *testing.T) {
 	storage := &inMemTranslatorStorage{}
 	storage.Merge(map[string]map[string]string{"en": {"hello": "Hello"}})
-	assert.Nil(t, storage.translations)
+	assert.Nil(t, storage.formats)
 }
 
 func TestInMemStorageAddNil(t *testing.T) {
