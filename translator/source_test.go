@@ -55,3 +55,24 @@ func TestTParamsOfStorages(t *testing.T) {
 	_, ok := Embedded().Translate("xx", "validation:string:Should be URL", nil, nil)
 	assert.False(t, ok)
 }
+
+func TestFormatSimpleArguments(t *testing.T) {
+	for _, tc := range []struct {
+		name, format, want string
+		arg                any
+	}{
+		{name: "decimal int", format: "%d files", arg: 3, want: "3 files"},
+		{name: "empty string", format: "[%s]", arg: "", want: "[]"},
+		{name: "generic int", format: "limit %v", arg: 3, want: "limit 3"},
+		{name: "generic string", format: "value %v", arg: "x", want: "value x"},
+		{name: "decimal fallback", format: "%d files", arg: int64(3), want: "3 files"},
+		{name: "generic fallback", format: "value %v", arg: true, want: "value true"},
+		{name: "quoted fallback", format: "value %q", arg: "x", want: `value "x"`},
+		{name: "escaped percent", format: "%d%%", arg: 3, want: "3%"},
+		{name: "multiple verbs", format: "%d/%d", arg: 1, want: "1/%!d(MISSING)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, format(tc.format, []any{tc.arg}))
+		})
+	}
+}

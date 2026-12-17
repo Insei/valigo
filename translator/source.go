@@ -2,6 +2,7 @@ package translator
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -60,6 +61,26 @@ func (s *sourcesStorage) getParams(prefer []string, key string, args []any, para
 func format(msg string, args []any) string {
 	if len(args) == 0 && strings.IndexByte(msg, '%') < 0 {
 		return msg
+	}
+	if len(args) == 1 {
+		i := strings.IndexByte(msg, '%')
+		if i >= 0 && i+1 < len(msg) && strings.IndexByte(msg[i+2:], '%') < 0 {
+			var value string
+			ok := false
+			switch msg[i+1] {
+			case 'd':
+				if v, isInt := args[0].(int); isInt {
+					value, ok = strconv.Itoa(v), true
+				}
+			case 's':
+				value, ok = args[0].(string)
+			case 'v':
+				value, ok = args[0].(string)
+			}
+			if ok {
+				return msg[:i] + value + msg[i+2:]
+			}
+		}
 	}
 	return fmt.Sprintf(msg, args...)
 }
