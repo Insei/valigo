@@ -18,28 +18,28 @@ A valid object:
 
 | Library                            | ns/op   | B/op  | allocs/op |
 | ---------------------------------- | ------- | ----- | --------- |
-| hand-written code, the lower bound | 286     | 0     | 0         |
-| valigo                             | **407** | **0** | **0**     |
-| zog                                | 1 690   | 6     | 2         |
-| go-playground/validator            | 1 785   | 296   | 16        |
-| ozzo-validation                    | 2 950   | 2 000 | 38        |
-| gookit/validate                    | 6 880   | 4 560 | 65        |
+| hand-written code, the lower bound | 288     | 0     | 0         |
+| valigo                             | **380** | **0** | **0**     |
+| zog                                | 1 673   | 6     | 2         |
+| go-playground/validator            | 1 791   | 296   | 16        |
+| ozzo-validation                    | 2 917   | 2 008 | 38        |
+| gookit/validate                    | 6 868   | 4 560 | 65        |
 
 An invalid object with 6 errors:
 
 | Library                                                | ns/op     | B/op      | allocs/op |
 | ------------------------------------------------------ | --------- | --------- | --------- |
-| hand-written code, errors without messages             | 590       | 288       | 8         |
-| valigo, translated messages                            | **2 205** | **1 168** | **14**    |
-| go-playground/validator, without messages              | 2 665     | 1 688     | 45        |
-| go-playground/validator, with `Error()` of every error | 4 150     | 2 488     | 69        |
-| zog, issues with messages                              | 4 600     | 1 056     | 24        |
-| ozzo-validation, with `Error()`                        | 12 665    | 11 026    | 140       |
-| gookit/validate                                        | 13 250    | 9 569     | 120       |
+| hand-written code, errors without messages             | 573       | 288       | 8         |
+| valigo, translated messages                            | **2 124** | **1 168** | **14**    |
+| go-playground/validator, without messages              | 2 650     | 1 688     | 45        |
+| go-playground/validator, with `Error()` of every error | 4 182     | 2 488     | 69        |
+| zog, issues with messages                              | 4 558     | 1 059     | 24        |
+| ozzo-validation, with `Error()`                        | 12 748    | 11 034    | 140       |
+| gookit/validate                                        | 13 117    | 9 569     | 120       |
 
-valigo is about 1.4 times slower than the same rules written by hand on a valid object, it pays for the closures of the rules; it doesn't allocate either. The fields are read by the offsets of fmap without reflect, following the pointers of nested structs. Code generators of validators produce code like the hand-written one, so they are expected to be about as fast as it.
+valigo is about 1.3 times slower than the same rules written by hand on a valid object, it pays for the closures of the rules; it doesn't allocate either. The fields are read by the offsets of fmap without reflect, following the pointers of nested structs. Code generators of validators produce code like the hand-written one, so they are expected to be about as fast as it.
 
-- The [rules from tags](https://insei.github.io/valigo/dev/features/tags/index.md) are the same rules: in one run a valid object took 392 ns by the tags of go-playground/validator and 373 ns by the rules in code, 0 allocations both; `max=64` is `MaxRunes`, `gte` and `lte` are two rules instead of one `AnyOfInterval`.
+- The [rules from tags](https://insei.github.io/valigo/dev/features/tags/index.md) are the same rules: in one run a valid object took 390 ns by the tags of go-playground/validator and 380 ns by the rules in code, 0 allocations both; `max=64` is `MaxRunes`, `gte` and `lte` are two rules instead of one `AnyOfInterval`.
 - valigo builds the rules once in `Configure` and reads the fields by precomputed accessors, so valid objects cost no allocations; go-playground/validator parses the tags once too, but works through `reflect` on every call, ozzo-validation builds its rules on every call of `Validate`.
 - gookit/validate creates a validation per call, it is its API, and reports the errors of the elements of a slice under one key `Tags.*`; zog builds the messages of its issues.
 - valigo builds the translated messages of the errors at once, go-playground/validator returns the errors without messages and builds them by `Error` or `Translate`: compare valigo with the row "with `Error()`".
