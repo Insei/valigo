@@ -5,7 +5,7 @@ go 1.27
 replace github.com/insei/valigo => ../
 
 require (
-	github.com/Oudwins/zog v0.23.0
+	github.com/Oudwins/zog v0.24.0
 	github.com/go-ozzo/ozzo-validation/v4 v4.5.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gookit/validate v1.6.0
@@ -24,6 +24,6 @@ require (
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/exp v0.0.0-20240613232115-7f521ea00fb8 // indirect
 	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
