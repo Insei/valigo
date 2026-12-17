@@ -6,13 +6,17 @@ import (
 )
 
 // inMemTranslatorStorage represents an in-memory storage for translations.
-// It maps languages to maps of translation keys to translated values.
 type inMemTranslatorStorage struct {
 	translations map[string]map[string]string
-	// plurals indexes the plural forms of translations, key#category, by language, key and category,
-	// so a plural form is found without building its key
-	plurals map[string]map[string]map[string]string
+	formats      map[string]map[string]translationFormat
 }
+
+type translationFormat struct {
+	plain string
+	forms map[string]string
+}
+
+var noPluralForms = map[string]string{}
 
 // NewInMemStorage creates a new in-memory translation storage.
 // It loads initial data from the embedded locales YAML file.
@@ -23,38 +27,65 @@ func NewInMemStorage(opts ...InMemStorageOption) Storage {
 
 // newInMemStorage creates a new in-memory translation storage with the locales of fsys, it panics on invalid locales.
 func newInMemStorage(fsys fs.FS, opts ...InMemStorageOption) Storage {
-	data, err := LocalesFromFS(fsys)
+	storage := &inMemTranslatorStorage{formats: make(map[string]map[string]translationFormat)}
+	err := readLocales(fsys, storage.indexTranslationData)
 	if err != nil {
 		panic(err)
 	}
-	storage := &inMemTranslatorStorage{translations: data}
 	for _, opt := range opts {
 		opt.apply(storage)
 	}
-	storage.plurals = make(map[string]map[string]map[string]string)
-	for lang, translations := range storage.translations {
-		storage.indexPlurals(lang, translations)
+	if storage.translations != nil {
+		storage.formats = make(map[string]map[string]translationFormat)
+		for lang, translations := range storage.translations {
+			storage.indexTranslations(lang, translations)
+		}
+		storage.translations = nil
 	}
 	return storage
 }
 
-// indexPlurals adds the plural forms of translations, key#category, to the index of plural forms of lang.
-func (t *inMemTranslatorStorage) indexPlurals(lang string, translations map[string]string) {
-	if t.plurals == nil {
-		t.plurals = make(map[string]map[string]map[string]string)
+func (t *inMemTranslatorStorage) formatsFor(lang string) map[string]translationFormat {
+	if t.formats == nil {
+		t.formats = make(map[string]map[string]translationFormat)
 	}
+	if t.formats[lang] == nil {
+		t.formats[lang] = make(map[string]translationFormat)
+	}
+	return t.formats[lang]
+}
+
+func setTranslation(dest map[string]translationFormat, key, category, value string, plural bool) {
+	indexed := dest[key]
+	if !plural {
+		indexed.plain, indexed.forms = value, noPluralForms
+		dest[key] = indexed
+		return
+	}
+	if indexed.forms != nil && len(indexed.forms) == 0 {
+		return
+	}
+	if indexed.forms == nil {
+		indexed.forms = make(map[string]string)
+	}
+	indexed.forms[category] = value
+	dest[key] = indexed
+}
+
+func (t *inMemTranslatorStorage) indexTranslationData(lang string, data map[string]any) {
+	dest := t.formatsFor(lang)
+	walkMap(data, "", func(key, value string) {
+		setTranslation(dest, key, "", value, false)
+	}, func(key, category, value string) {
+		setTranslation(dest, key, category, value, true)
+	})
+}
+
+func (t *inMemTranslatorStorage) indexTranslations(lang string, translations map[string]string) {
+	dest := t.formatsFor(lang)
 	for key, value := range translations {
-		format, category, ok := strings.Cut(key, "#")
-		if !ok {
-			continue
-		}
-		if t.plurals[lang] == nil {
-			t.plurals[lang] = make(map[string]map[string]string)
-		}
-		if t.plurals[lang][format] == nil {
-			t.plurals[lang][format] = make(map[string]string)
-		}
-		t.plurals[lang][format][category] = value
+		format, category, plural := strings.Cut(key, "#")
+		setTranslation(dest, format, category, value, plural)
 	}
 }
 
@@ -63,17 +94,11 @@ func (t *inMemTranslatorStorage) Add(lang string, data map[string]string) {
 	if data == nil {
 		return
 	}
-	if _, ok := t.translations[lang]; !ok {
-		t.translations[lang] = make(map[string]string, len(data))
-	}
-	for key, value := range data {
-		t.translations[lang][key] = value
-	}
-	t.indexPlurals(lang, data)
+	t.indexTranslations(lang, data)
 }
 
 func (t *inMemTranslatorStorage) Merge(locales map[string]map[string]string) {
-	if t.translations == nil {
+	if t.formats == nil && t.translations == nil {
 		return
 	}
 	for lang, data := range locales {
@@ -109,18 +134,20 @@ func (t *inMemTranslatorStorage) Translate(lang, key string, args []any, _ map[s
 
 // translate returns the translation of format in lang, the plural form if the format has plural forms.
 func (t *inMemTranslatorStorage) translate(lang, format string, args []any) (string, bool) {
-	translations := t.translations[lang]
-	if langFormat, ok := translations[format]; ok {
-		return langFormat, true
+	indexed, ok := t.formats[lang][format]
+	if !ok {
+		return "", false
+	}
+	if indexed.forms != nil && len(indexed.forms) == 0 {
+		return indexed.plain, true
 	}
 	n, ok := pluralCount(args)
 	if !ok {
 		return "", false
 	}
-	forms := t.plurals[lang][format]
-	if langFormat, ok := forms[pluralCategory(lang, n)]; ok {
+	if langFormat, ok := indexed.forms[pluralCategory(lang, n)]; ok {
 		return langFormat, true
 	}
-	langFormat, ok := forms[pluralOther]
+	langFormat, ok := indexed.forms[pluralOther]
 	return langFormat, ok
 }

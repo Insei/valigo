@@ -11,10 +11,10 @@ func TestInMemTranslatorStorage(t *testing.T) {
 		"hello": "Hello, %s!",
 	}
 	storage.Add(lang, data)
-	if _, ok := storage.(*inMemTranslatorStorage).translations[lang]; !ok {
+	if _, ok := storage.(*inMemTranslatorStorage).formats[lang]; !ok {
 		t.Errorf("expected translations to be added for lang %s", lang)
 	}
-	if _, ok := storage.(*inMemTranslatorStorage).translations[lang]["hello"]; !ok {
+	if storage.(*inMemTranslatorStorage).formats[lang]["hello"].plain == "" {
 		t.Errorf("expected translation to be added for key 'hello' in lang %s", lang)
 	}
 
@@ -49,7 +49,7 @@ func TestInMemTranslatorStorageAddTranslations_ExistingLang(t *testing.T) {
 	}
 	storage.Add(lang, newData)
 
-	if _, ok := storage.(*inMemTranslatorStorage).translations[lang]["goodbye"]; !ok {
+	if storage.(*inMemTranslatorStorage).formats[lang]["goodbye"].plain == "" {
 		t.Errorf("expected new translation to be added for key 'goodbye' in lang %s", lang)
 	}
 }

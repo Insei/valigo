@@ -88,6 +88,9 @@ func TestPluralIndex(t *testing.T) {
 	storage := NewInMemStorage(WithInMemData(map[string]map[string]string{"en": {"%d files#one": "%d file", "%d files#other": "%d files"}}))
 	assert.Equal(t, "1 file", storage.Get([]string{"en"}, "%d files", 1), "the forms of WithInMemData are indexed")
 	assert.Equal(t, "2 files", storage.Get([]string{"en"}, "%d files", 2))
+	storage.Add("en", map[string]string{"%d files": "plain %d"})
+	storage.Add("en", map[string]string{"%d files#one": "ignored"})
+	assert.Equal(t, "plain 1", storage.Get([]string{"en"}, "%d files", 1), "a plain translation always wins")
 
 	bare := &inMemTranslatorStorage{translations: map[string]map[string]string{}}
 	bare.Add("de", map[string]string{"%d Dateien#one": "%d Datei"})
