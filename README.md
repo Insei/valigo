@@ -3,15 +3,31 @@
 [![Goreport](https://goreportcard.com/badge/github.com/insei/valigo)](https://goreportcard.com/report/github.com/insei/valigo)
 [![GoDoc](https://godoc.org/github.com/insei/valigo?status.svg)](https://godoc.org/github.com/insei/valigo)
 # valigo
-valigo validates Go structs by rules written in Go, next to the struct, by pointers to its fields. The compiler checks
-every rule, a valid object is validated without allocations about 4 times faster than by go-playground/validator, and
-the errors come translated to the language of the user, with stable codes for the clients that translate themselves.
+valigo is a struct validator for Go services that need compiler-checked rules, a zero-allocation success path and
+localized, machine-readable errors. Rules are written in Go next to the model and built once at startup.
 
 ```go
 b.Field(&u.Email).As(str.Of).Required().Email()
 b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120) // the arguments are int: Max("120") doesn't compile
 b.Field(&u.Name).As(num.Of)                       // doesn't compile: string does not satisfy num.Number
 ```
+
+# Why valigo?
+
+- **Compiler-checked rules.** Field pointers and generic conversions catch wrong fields and rule arguments at build time, instead of leaving tag mistakes to runtime.
+- **A fast success path.** Fields are read through precomputed accessors without reflection on every call: a valid object costs 0 B/op and 0 allocs/op.
+- **Errors ready for an API.** Every error has a translated message, location, value, stable `Code` and named `Params`; RFC 9457 problem details and JSON Schema/OpenAPI export are included.
+- **Easy to adopt and extend.** Mix code rules with existing go-playground/validator tags, integrate with gin, echo or huma, and add rules for domain types without changing the core.
+
+# Performance
+The same struct and rules, Intel Core i9-14900HX, Go 1.27.0, one CPU, the median of 6 runs. See [Performance](https://insei.github.io/valigo/latest/performance/) for the full comparison and reproduction command:
+
+| | valid object | invalid object, 6 errors |
+|---|---|---|
+| hand-written code | 288 ns, 0 allocs | 573 ns, without messages |
+| **valigo** | **380 ns, 0 allocs** | **2 124 ns, 14 allocs, translated messages** |
+| go-playground/validator | 1 791 ns, 16 allocs | 4 182 ns, 69 allocs, with `Error()` |
+| ozzo-validation | 2 917 ns, 38 allocs | 12 748 ns, 140 allocs, with `Error()` |
 
 Documentation: [insei.github.io/valigo](https://insei.github.io/valigo/) — get started, [why valigo](https://insei.github.io/valigo/latest/why-valigo/), the rules of every type, [performance](https://insei.github.io/valigo/latest/performance/).
 
@@ -82,14 +98,4 @@ and a conversion that doesn't fit the field doesn't compile:
 * `problem`: the errors as `application/problem+json` of RFC 9457 with JSON pointers
 * The rules as the keywords of JSON Schema, `vhuma.OpenAPI` puts them into the OpenAPI document of huma: the clients see `maxLength`, `format`, `enum` of the rules
 * `github.com/insei/valigo/integrations/huma`, `github.com/insei/valigo/integrations/gin`, `github.com/insei/valigo/integrations/echo`: the rules of valigo in [huma](https://huma.rocks), [gin](https://gin-gonic.com) and [echo](https://echo.labstack.com)
-
-# Performance
-The same struct and rules, Intel Core i9-14900HX, Go 1.27.0, see [Performance](https://insei.github.io/valigo/latest/performance/):
-
-| | valid object | invalid object, 6 errors |
-|---|---|---|
-| hand-written code | 286 ns, 0 allocs | 590 ns, without messages |
-| **valigo** | **407 ns, 0 allocs** | **2 205 ns, 14 allocs, translated messages** |
-| go-playground/validator | 1 785 ns, 16 allocs | 4 150 ns, 69 allocs, with `Error()` |
-| ozzo-validation | 2 950 ns, 38 allocs | 12 665 ns, 140 allocs, with `Error()` |
 
