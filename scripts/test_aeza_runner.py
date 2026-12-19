@@ -77,6 +77,7 @@ class RunnerTests(unittest.TestCase):
             Path(str(private)+".pub").write_text("public key")
             return
         self.sshArgs = args
+        self.assertGreaterEqual(stdin.fileno(), 0)
         self.setup = stdin.read()
 
     def create(self, aeza=None, github=None):
@@ -155,6 +156,17 @@ class RunnerTests(unittest.TestCase):
             runner.deleteRunner(aeza, github, "Insei/valigo", 99, 42, "runner")
         self.assertIn(("delete-service", 99), aeza.calls)
         self.assertIn(("delete-key", 42), aeza.calls)
+
+    def testDeletesAreIdempotent(self):
+        aeza = runner.AezaClient("https://example.test", "")
+        aeza.request = mock.Mock(side_effect=runner.APIError("missing", 404))
+        aeza.deleteService(99)
+        aeza.deleteSSHKey(42)
+        aeza.request = mock.Mock(side_effect=runner.APIError("denied", 403))
+        with self.assertRaises(runner.APIError):
+            aeza.deleteService(99)
+        with self.assertRaises(runner.APIError):
+            aeza.deleteSSHKey(42)
 
     def testDotEnv(self):
         with tempfile.TemporaryDirectory() as work:
