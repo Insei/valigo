@@ -14,6 +14,20 @@ type Helper interface {
 	FieldLocation(field fmap.Field) string
 }
 
+type failFastHelper interface {
+	FailFast() bool
+}
+
+func stopAfterCheck(h Helper, errs []Error, start int) ([]Error, bool) {
+	if len(errs) == start {
+		return errs, false
+	}
+	if fh, ok := h.(failFastHelper); ok && fh.FailFast() {
+		return errs[:start+1], true
+	}
+	return errs, false
+}
+
 // StructCustomHelper interface defines a contract for custom error handling in structs.
 type StructCustomHelper interface {
 	// ErrorT method returns an error based on the provided context,

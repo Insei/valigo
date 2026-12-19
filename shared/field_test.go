@@ -78,9 +78,13 @@ func (r *rules) validate(obj any) []Error {
 }
 
 func (r *rules) validateFull(obj any) []Error {
+	return r.validateWithHelper(obj, pathHelper{})
+}
+
+func (r *rules) validateWithHelper(obj any, h Helper) []Error {
 	var errs []Error
 	for _, fn := range *r {
-		errs = fn(context.Background(), pathHelper{}, obj, errs)
+		errs = fn(context.Background(), h, obj, errs)
 	}
 	return errs
 }
@@ -236,6 +240,37 @@ func TestFieldRegistersOneValidationFn(t *testing.T) {
 	f.When(func(context.Context, string) bool { return true }).Check(func(string) bool { return true }, "b")
 	f.Modify(func(*string) {})
 	assert.Len(t, r, 1, "all rules of a field must share one read of the value")
+}
+
+func TestFieldStopsAfterFirstError(t *testing.T) {
+	var r rules
+	secondCalled := false
+	NewValueField[string](sampleField(t, "Text"), pathHelper{}, sampleFields, r.add, nil).
+		Check(func(string) bool { return false }, "first").Check(func(string) bool {
+		secondCalled = true
+		return false
+	}, "second")
+	errs := r.validateWithHelper(&sample{}, failFastHelperStub{enabled: true})
+	assert.Equal(t, []Error{{Location: "Text", Message: "first", Value: "", Code: "first"}}, errs)
+	assert.False(t, secondCalled)
+}
+
+func TestOrChecksAlternativesInFailFastMode(t *testing.T) {
+	var r rules
+	secondCalled := false
+	NewValueField[string](sampleField(t, "Text"), pathHelper{}, sampleFields, r.add, nil).Or(func(alt *Field[string]) {
+		alt.Check(func(string) bool { return false }, "first").Check(func(string) bool {
+			t.Error("the first alternative must stop after its first error")
+			return false
+		}, "unreachable")
+	}, func(alt *Field[string]) {
+		alt.Check(func(string) bool {
+			secondCalled = true
+			return true
+		}, "second")
+	})
+	assert.Empty(t, r.validateWithHelper(&sample{Text: "value"}, failFastHelperStub{enabled: true}))
+	assert.True(t, secondCalled)
 }
 
 func TestModifySkipsAbsent(t *testing.T) {

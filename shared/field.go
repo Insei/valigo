@@ -185,6 +185,10 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 			start := len(errs)
 			for _, check := range checks {
 				errs = check(ctx, h, obj, v, errs)
+				if truncated, stop := stopAfterCheck(h, errs, start); stop {
+					errs = truncated
+					break
+				}
 			}
 			if len(errs) == start {
 				clear(errs[n:start])
@@ -221,7 +225,11 @@ func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			v := get(obj)
 			for _, check := range checks {
+				start := len(errs)
 				errs = check(ctx, h, obj, v, errs)
+				if truncated, stop := stopAfterCheck(h, errs, start); stop {
+					return truncated
+				}
 			}
 			return errs
 		})

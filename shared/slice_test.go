@@ -199,6 +199,18 @@ func TestSliceFieldConfigurator(t *testing.T) {
 	}
 }
 
+func TestEachStopsAfterFirstError(t *testing.T) {
+	var r rules
+	NewSliceFieldConfigurator[string](sampleField(t, "Texts"), pathHelper{}, sampleFields, r.add, nil).Each(func(e *Field[string]) {
+		e.Check(func(string) bool { return false }, "first").Check(func(string) bool {
+			t.Error("the next element rule must be skipped")
+			return false
+		}, "second")
+	})
+	errs := r.validateWithHelper(&sample{Texts: []string{"a", "b"}}, failFastHelperStub{enabled: true})
+	assert.Equal(t, []Error{{Location: "Texts[0]", Message: "first", Value: "a", Code: "first"}}, errs)
+}
+
 func TestEachRegistersOneValidationFn(t *testing.T) {
 	var r rules
 	NewSliceFieldConfigurator[string](sampleField(t, "Texts"), pathHelper{}, sampleFields, r.add, nil).Each(func(e *Field[string]) {
