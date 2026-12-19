@@ -7,25 +7,26 @@ import (
 	"github.com/insei/valigo/translator"
 )
 
-// ValidationMode determines how configured fields are validated and errors are collected.
-type ValidationMode uint8
+// ErrorMode determines how validation errors are collected.
+type ErrorMode uint8
 
 const (
-	// CollectSequential runs every configured validation function and collects every error.
-	CollectSequential ValidationMode = iota
+	// CollectErrors runs every configured validation function and collects every error.
+	CollectErrors ErrorMode = iota
 	// StopAfterFirstFailure stops after the first validation function that returns errors.
+	// In parallel mode the first observed failed function wins.
 	// All errors returned by that function are kept.
 	StopAfterFirstFailure
 )
 
-// WithValidationMode returns an Option that sets the validation mode.
-// The default is CollectSequential. It panics on an unknown mode.
-func WithValidationMode(mode ValidationMode) Option {
+// WithErrorMode returns an Option that sets the error collection mode.
+// The default is CollectErrors. It panics on an unknown mode.
+func WithErrorMode(mode ErrorMode) Option {
 	return optionFunc(func(v *Validator) {
 		if mode > StopAfterFirstFailure {
-			panic("valigo: unknown validation mode")
+			panic("valigo: unknown error mode")
 		}
-		v.mode = mode
+		v.errorMode = mode
 	})
 }
 

@@ -20,11 +20,12 @@ type Configurator[T any] struct {
 
 // builder holds the configuration state shared by Configurator copies.
 type builder[T any] struct {
-	v      *Validator
-	obj    *T
-	fields fmap.Storage
-	rules  *[]shared.ValidationFn
-	when   func(ctx context.Context, obj *T) bool
+	v        *Validator
+	obj      *T
+	fields   fmap.Storage
+	rules    *[]shared.ValidationFn
+	parallel *bool
+	when     func(ctx context.Context, obj *T) bool
 }
 
 // field returns the model field by the pointer to it.
@@ -98,6 +99,15 @@ func (s *structHelper) ErrorT(ctx context.Context, ptrToField, fieldValue any, l
 
 // structHelpers reuses helpers, so struct Custom rules don't allocate on valid objects.
 var structHelpers = sync.Pool{New: func() any { return new(structHelper) }}
+
+// Parallel runs independent validation functions of T concurrently.
+// It usually slows down lightweight rules because of scheduling overhead, but can significantly speed up heavy independent rules.
+// Rule predicates, custom rules and struct-level When conditions must be safe for concurrent use.
+// Fields must not modify values read by other fields, including through Modify, CheckWith or struct-level When.
+// With StopAfterFirstFailure, the first observed failed function wins; running functions finish and pending functions are skipped.
+func (c Configurator[T]) Parallel() {
+	*c.b.parallel = true
+}
 
 // Custom adds a custom validation function on the whole struct.
 // The helper passed to fn is valid only during the fn call.
