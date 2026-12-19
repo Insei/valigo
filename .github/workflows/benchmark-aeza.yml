@@ -60,7 +60,7 @@ jobs:
           retention-days: 30
       - name: Open a result update PR
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RUNNER_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           if git diff --quiet && git diff --cached --quiet; then
