@@ -244,21 +244,23 @@ func TestFieldRegistersOneValidationFn(t *testing.T) {
 
 func TestFieldStopsAfterFirstError(t *testing.T) {
 	var r rules
+	h := failFastHelperStub{enabled: true}
 	secondCalled := false
-	NewValueField[string](sampleField(t, "Text"), pathHelper{}, sampleFields, r.add, nil).
+	NewValueField[string](sampleField(t, "Text"), h, sampleFields, r.add, nil).
 		Check(func(string) bool { return false }, "first").Check(func(string) bool {
 		secondCalled = true
 		return false
 	}, "second")
-	errs := r.validateWithHelper(&sample{}, failFastHelperStub{enabled: true})
+	errs := r.validateWithHelper(&sample{}, h)
 	assert.Equal(t, []Error{{Location: "Text", Message: "first", Value: "", Code: "first"}}, errs)
 	assert.False(t, secondCalled)
 }
 
 func TestOrChecksAlternativesInFailFastMode(t *testing.T) {
 	var r rules
+	h := failFastHelperStub{enabled: true}
 	secondCalled := false
-	NewValueField[string](sampleField(t, "Text"), pathHelper{}, sampleFields, r.add, nil).Or(func(alt *Field[string]) {
+	NewValueField[string](sampleField(t, "Text"), h, sampleFields, r.add, nil).Or(func(alt *Field[string]) {
 		alt.Check(func(string) bool { return false }, "first").Check(func(string) bool {
 			t.Error("the first alternative must stop after its first error")
 			return false
@@ -269,8 +271,19 @@ func TestOrChecksAlternativesInFailFastMode(t *testing.T) {
 			return true
 		}, "second")
 	})
-	assert.Empty(t, r.validateWithHelper(&sample{Text: "value"}, failFastHelperStub{enabled: true}))
+	assert.Empty(t, r.validateWithHelper(&sample{Text: "value"}, h))
 	assert.True(t, secondCalled)
+}
+
+func TestOrFailFastAllAlternativesFail(t *testing.T) {
+	var r rules
+	h := failFastHelperStub{enabled: true}
+	NewValueField[string](sampleField(t, "Text"), h, sampleFields, r.add, nil).Or(func(alt *Field[string]) {
+		alt.Check(func(string) bool { return false }, "first")
+	}, func(alt *Field[string]) {
+		alt.Check(func(string) bool { return false }, "second")
+	})
+	assert.Equal(t, []Error{{Location: "Text", Message: "first", Value: "", Code: "first"}}, r.validateWithHelper(&sample{}, h))
 }
 
 func TestModifySkipsAbsent(t *testing.T) {

@@ -18,14 +18,14 @@ type failFastHelper interface {
 	FailFast() bool
 }
 
-func stopAfterCheck(h Helper, errs []Error, start int) ([]Error, bool) {
-	if len(errs) == start {
-		return errs, false
-	}
-	if fh, ok := h.(failFastHelper); ok && fh.FailFast() {
-		return errs[:start+1], true
-	}
-	return errs, false
+func failFast(h Helper) bool {
+	fh, ok := h.(failFastHelper)
+	return ok && fh.FailFast()
+}
+
+func firstError(errs []Error, start int) []Error {
+	clear(errs[start+1:])
+	return errs[:start+1]
 }
 
 // StructCustomHelper interface defines a contract for custom error handling in structs.

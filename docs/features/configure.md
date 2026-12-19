@@ -14,7 +14,7 @@ v := valigo.New(
 
 All options are optional, a `nil` argument keeps the default.
 
-By default, `CollectSequential` runs fields and their rules in configuration order and collects every error. To return after the first failed rule instead, use:
+By default, `CollectSequential` runs fields and their rules in configuration order and collects every error. Execution functions are selected once during `Configure`, so the default validation loop is unchanged. To return after the first failed rule instead, use:
 
 ```go
 v := valigo.New(valigo.WithValidationMode(valigo.StopOnFirstError))

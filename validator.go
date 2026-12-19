@@ -41,10 +41,6 @@ func (v *Validator) ValidateTyped(ctx context.Context, obj any) []shared.Error {
 	errs := (*buf)[:0]
 	for _, validator := range validators {
 		errs = validator(ctx, v.helper, obj, errs)
-		if v.mode == StopOnFirstError && len(errs) > 0 {
-			errs = errs[:1]
-			break
-		}
 	}
 	var result []shared.Error
 	if len(errs) > 0 {
@@ -58,6 +54,20 @@ func (v *Validator) ValidateTyped(ctx context.Context, obj any) []shared.Error {
 
 // errBuffers reuses the buffers the rules append the errors to, so a validation allocates only the returned errors.
 var errBuffers = sync.Pool{New: func() any { return new([]shared.Error) }}
+
+func firstErrorValidator(validators []shared.ValidationFn) shared.ValidationFn {
+	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
+		for _, validator := range validators {
+			start := len(errs)
+			errs = validator(ctx, h, obj, errs)
+			if len(errs) > start {
+				clear(errs[start+1:])
+				return errs[:start+1]
+			}
+		}
+		return errs
+	}
+}
 
 // byValue returns validators and a pointer to the copy of obj if obj is a value of the configured struct.
 func (v *Validator) byValue(obj any) ([]shared.ValidationFn, any) {
@@ -142,4 +152,8 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	// allocate all pointer fields values recursively
 	zero.Must(model)
 	fn(Configurator[T]{b: &builder[T]{v: v, obj: model, fields: fields}}, model)
+	if v.mode == StopOnFirstError {
+		t := reflect.TypeFor[*T]()
+		v.validators[t] = []shared.ValidationFn{firstErrorValidator(v.validators[t])}
+	}
 }

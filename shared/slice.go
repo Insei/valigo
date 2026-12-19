@@ -100,19 +100,37 @@ func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], b
 			for i := range elems.n {
 				v := elems.At(i)
 				n := len(errs)
-				stop := false
 				for _, check := range checks {
 					errs = check(ctx, h, obj, v, errs)
-					errs, stop = stopAfterCheck(h, errs, n)
-					if stop {
-						break
-					}
 				}
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + strconv.Itoa(i) + "]"
 				}
-				if stop {
-					return errs
+			}
+			return errs
+		})
+	}
+}
+
+func eachSourceFirstError[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool)) func(fn checkFn[E]) {
+	var checks []checkFn[E]
+	return func(fn checkFn[E]) {
+		checks = append(checks, fn)
+		if len(checks) > 1 {
+			return
+		}
+		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+			elems, _ := get(obj)
+			for i := range elems.n {
+				v := elems.At(i)
+				n := len(errs)
+				for _, check := range checks {
+					errs = check(ctx, h, obj, v, errs)
+					if len(errs) > n {
+						errs = firstError(errs, n)
+						errs[n].Location += "[" + strconv.Itoa(i) + "]"
+						return errs
+					}
 				}
 			}
 			return errs
@@ -154,7 +172,11 @@ func (s *SliceFieldConfigurator[E]) Each(fn func(elem *Field[E])) *SliceFieldCon
 
 // EachField returns a Field that applies rules to every element of the slice.
 func (s *SliceFieldConfigurator[E]) EachField() *Field[E] {
-	return &Field[E]{field: s.field, h: s.h, fields: s.fields, add: eachSource(s.add, s.get), schema: s.schema.child(PathItems)}
+	source := eachSource[E]
+	if failFast(s.h) {
+		source = eachSourceFirstError[E]
+	}
+	return &Field[E]{field: s.field, h: s.h, fields: s.fields, add: source(s.add, s.get), schema: s.schema.child(PathItems)}
 }
 
 func (s *SliceFieldConfigurator[E]) check(ok func(n int) bool, msg Msg) {

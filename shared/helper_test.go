@@ -101,26 +101,32 @@ func (h failFastHelperStub) FailFast() bool {
 	return h.enabled
 }
 
-func TestStopAfterCheck(t *testing.T) {
-	errs := []Error{{Message: "first"}, {Message: "second"}}
+func TestFailFast(t *testing.T) {
 	tests := []struct {
-		name     string
-		h        Helper
-		start    int
-		wantLen  int
-		wantStop bool
+		name string
+		h    Helper
+		want bool
 	}{
-		{name: "no new error", h: failFastHelperStub{enabled: true}, start: 2, wantLen: 2},
-		{name: "helper without fail fast", h: &mockHelper{}, wantLen: 2},
-		{name: "fail fast disabled", h: failFastHelperStub{}, wantLen: 2},
-		{name: "truncate to the first error", h: failFastHelperStub{enabled: true}, wantLen: 1, wantStop: true},
+		{name: "helper without fail fast", h: &mockHelper{}},
+		{name: "fail fast disabled", h: failFastHelperStub{}},
+		{name: "fail fast enabled", h: failFastHelperStub{enabled: true}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, stop := stopAfterCheck(tt.h, errs, tt.start)
-			if len(got) != tt.wantLen || stop != tt.wantStop {
-				t.Errorf("stopAfterCheck returned %d errors, stop = %v; want %d, %v", len(got), stop, tt.wantLen, tt.wantStop)
+			if got := failFast(tt.h); got != tt.want {
+				t.Errorf("failFast = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestFirstErrorClearsDiscardedErrors(t *testing.T) {
+	errs := []Error{{Message: "first"}, {Message: "second", Params: map[string]any{"value": "discarded"}}}
+	got := firstError(errs, 0)
+	if len(got) != 1 || got[0].Message != "first" {
+		t.Errorf("firstError returned %+v", got)
+	}
+	if errs[1].Message != "" || errs[1].Params != nil {
+		t.Errorf("discarded error was not cleared: %+v", errs[1])
 	}
 }

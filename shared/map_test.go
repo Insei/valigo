@@ -120,17 +120,47 @@ func TestMapAs(t *testing.T) {
 
 func TestMapSourceStopsAfterFirstError(t *testing.T) {
 	var r rules
-	newLabels(&r).EachKey(func(k *Field[string]) {
+	h := failFastHelperStub{enabled: true}
+	NewMapFieldConfigurator[string, string](mapsFields(&mapsModel.Labels), h, mapsFields, r.add, nil).EachKey(func(k *Field[string]) {
 		k.Check(func(string) bool { return false }, "first").Check(func(string) bool {
 			t.Error("the next key rule must be skipped")
 			return false
 		}, "second")
 	})
-	errs := r.validateWithHelper(&mapsSample{Labels: map[string]string{"a": "1", "b": "2"}}, failFastHelperStub{enabled: true})
+	errs := r.validateWithHelper(&mapsSample{Labels: map[string]string{"a": "1", "b": "2"}}, h)
 	if assert.Len(t, errs, 1) {
 		assert.Equal(t, "first", errs[0].Message)
 		assert.Contains(t, []string{"Labels[a]", "Labels[b]"}, errs[0].Location)
 	}
+}
+
+func TestMapSourceFirstCompletion(t *testing.T) {
+	h := failFastHelperStub{enabled: true}
+	for _, test := range []struct {
+		name string
+		obj  *mapsSample
+		ok   bool
+	}{
+		{name: "valid values", obj: &mapsSample{Labels: map[string]string{"a": "1"}}, ok: true},
+		{name: "nil map", obj: &mapsSample{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var r rules
+			NewMapFieldConfigurator[string, string](mapsFields(&mapsModel.Labels), h, mapsFields, r.add, nil).EachValue(func(v *Field[string]) {
+				v.Check(func(string) bool { return test.ok }, "invalid")
+			})
+			assert.Empty(t, r.validateWithHelper(test.obj, h))
+		})
+	}
+}
+
+func TestMapSourceFirstAbsentNestedMap(t *testing.T) {
+	var r rules
+	h := failFastHelperStub{enabled: true}
+	NewMapFieldConfigurator[string, bool](mapsFields(&mapsModel.Inner.Tags), h, mapsFields, r.add, nil).EachKey(func(k *Field[string]) {
+		k.Check(func(string) bool { return false }, "invalid")
+	})
+	assert.Empty(t, r.validateWithHelper(&mapsSample{}, h))
 }
 
 func TestMapSourceRegistersOneValidationFn(t *testing.T) {
