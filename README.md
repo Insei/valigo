@@ -20,7 +20,7 @@ b.Field(&u.Name).As(num.Of)                       // doesn't compile: string doe
 - **Easy to adopt and extend.** Mix code rules with existing go-playground/validator tags, integrate with gin, echo or huma, and add rules for domain types without changing the core.
 
 # Performance
-The same struct and rules, Intel Core i9-14900HX, Go 1.27.0, one CPU, the median of 6 runs. See [Performance](https://insei.github.io/valigo/latest/performance/) for the full comparison and reproduction command:
+The same struct and rules, Intel Core i9-14900HX, Go 1.27.0, one CPU, the median of 6 runs. See [Performance](https://insei.github.io/valigo/latest/performance/) for the full comparison and reproduction command, or explore the [interactive benchmarks and version history](https://insei.github.io/valigo/latest/benchmarks/):
 
 | | valid object | invalid object, 6 errors |
 |---|---|---|
