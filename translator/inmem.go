@@ -2,13 +2,17 @@ package translator
 
 import (
 	"io/fs"
+	"maps"
+	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 // inMemTranslatorStorage represents an in-memory storage for translations.
 type inMemTranslatorStorage struct {
 	translations map[string]map[string]string
 	formats      map[string]map[string]translationFormat
+	revision     atomic.Uint64
 }
 
 type translationFormat struct {
@@ -95,6 +99,7 @@ func (t *inMemTranslatorStorage) Add(lang string, data map[string]string) {
 		return
 	}
 	t.indexTranslations(lang, data)
+	t.revision.Add(1)
 }
 
 func (t *inMemTranslatorStorage) Merge(locales map[string]map[string]string) {
@@ -104,6 +109,16 @@ func (t *inMemTranslatorStorage) Merge(locales map[string]map[string]string) {
 	for lang, data := range locales {
 		t.Add(lang, data)
 	}
+}
+
+// Languages returns the sorted registered languages.
+func (t *inMemTranslatorStorage) Languages() []string {
+	return slices.Sorted(maps.Keys(t.formats))
+}
+
+// Revision returns the current revision of the translations.
+func (t *inMemTranslatorStorage) Revision() uint64 {
+	return t.revision.Load()
 }
 
 // Get returns the translated value for a given format and language preferences.
