@@ -16,12 +16,13 @@ apt-get install -y nodejs
 
 installLatest() {
 	repository=$1
-	pattern=$2
+	prefix=$2
+	suffix=$3
 	version=$(curl -fsSL "https://api.github.com/repos/${repository}/releases/latest" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))')
-	curl -fsSL "https://github.com/${repository}/releases/download/v${version}/${pattern}${version}.tar.gz" -o /tmp/release.tar.gz
+	curl -fsSL "https://github.com/${repository}/releases/download/v${version}/${prefix}${version}${suffix}.tar.gz" -o /tmp/release.tar.gz
 }
 
-installLatest actions/runner actions-runner-linux-x64-
+installLatest actions/runner actions-runner-linux-x64- ""
 install -d -o runner -g runner /opt/actions-runner 2>/dev/null || {
 	useradd --create-home --shell /bin/bash runner
 	install -d -o runner -g runner /opt/actions-runner
@@ -29,7 +30,7 @@ install -d -o runner -g runner /opt/actions-runner 2>/dev/null || {
 tar -C /opt/actions-runner -xzf /tmp/release.tar.gz
 chown -R runner:runner /opt/actions-runner
 
-installLatest cli/cli gh_
+installLatest cli/cli gh_ "_linux_amd64"
 tar -C /tmp -xzf /tmp/release.tar.gz
 install "/tmp/gh_${version}_linux_amd64/bin/gh" /usr/local/bin/gh
 

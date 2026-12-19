@@ -22,6 +22,7 @@ jobs:
       label: ${{ steps.provision.outputs.label }}
       service_id: ${{ steps.provision.outputs.service_id }}
       ssh_key_id: ${{ steps.provision.outputs.ssh_key_id }}
+      resources_removed: ${{ steps.provision.outputs.resources_removed }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
@@ -80,7 +81,7 @@ jobs:
   cleanup:
     name: Delete the VM and SSH key
     needs: [provision, benchmark]
-    if: ${{ always() && needs.provision.outputs.service_id != '' }}
+    if: ${{ always() && needs.provision.outputs.service_id != '' && needs.provision.outputs.resources_removed != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
