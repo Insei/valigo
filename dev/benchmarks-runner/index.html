@@ -1830,6 +1830,7 @@
 <li><code>cleanup</code> runs with <code>always()</code>, deregisters the runner and deletes the VM and temporary SSH key.</li>
 </ol>
 <p>The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.</p>
+<p>Temporary AEZA read and delete failures are retried. If an SSH key creation response is lost, the provisioner looks up the key by its unique name before retrying, and removes any such key when provisioning fails.</p>
 <h2 id="local-checks">Local checks<a class="headerlink" href="#local-checks" title="Permanent link">&para;</a></h2>
 <p>Put local credentials in the repository root's <code>.env</code>; Git ignores that file. Do not commit it.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">AEZA_API_KEY</span><span class="o">=</span>...
