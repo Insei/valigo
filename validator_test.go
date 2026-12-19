@@ -140,7 +140,7 @@ func TestValidatorValidateTyped(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			v := New()
-			v.pipelines[reflect.TypeOf(test.obj)] = appendTo(test.validator)
+			v.validators[reflect.TypeOf(test.obj)] = appendTo(test.validator)
 			errs := v.ValidateTyped(context.Background(), test.obj)
 			if len(errs) != test.expectedErrs {
 				t.Errorf("expected %d errors, got %d", test.expectedErrs, len(errs))
@@ -213,7 +213,7 @@ func TestValidatorValidate(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			v := New()
-			v.pipelines[reflect.TypeOf(test.obj)] = appendTo(test.validator)
+			v.validators[reflect.TypeOf(test.obj)] = appendTo(test.validator)
 			if test.transformError != nil {
 				v.transformError = test.transformError
 			}
@@ -235,7 +235,7 @@ func TestValidatorGetHelper(t *testing.T) {
 
 func TestNewValidator(t *testing.T) {
 	v := New()
-	if v.pipelines == nil {
+	if v.validators == nil {
 		t.Errorf("expected validators to not be nil")
 	}
 	if v.helper == nil {
