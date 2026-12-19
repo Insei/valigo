@@ -12,6 +12,8 @@ b.Field(&u.Address.City).As(str.Of).Required()
 
 ## Results
 
+Explore [interactive GoValidBench charts and version history](https://insei.github.io/valigo/dev/benchmarks/index.md) with serial and parallel workloads, multiple error counts and the latest valigo release.
+
 Intel Core i9-14900HX, Go 1.27.0, one CPU (`-cpu 1`), the median of 6 runs.
 
 A valid object:

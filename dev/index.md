@@ -79,6 +79,7 @@ What happens here:
 - [Features](https://insei.github.io/valigo/dev/features/index.md) — the rules of every type, conditions, custom rules, errors, translations.
 - [How it works](https://insei.github.io/valigo/dev/architecture/index.md) — the model, the field pointers and why valid objects don't allocate.
 - [Performance](https://insei.github.io/valigo/dev/performance/index.md) — benchmarks with go-playground/validator, ozzo-validation, zog, gookit/validate and hand-written code.
+- [Interactive benchmarks](https://insei.github.io/valigo/dev/benchmarks/index.md) — GoValidBench charts with serial and parallel workloads, error counts and version history.
 - [HTTP problem details](https://insei.github.io/valigo/dev/features/problem/index.md) and [huma](https://insei.github.io/valigo/dev/features/huma/index.md) — valigo in HTTP APIs.
 - [Upgrading from v0.0.x](https://insei.github.io/valigo/dev/upgrading/index.md) — the configurator API has changed.
 - [For AI agents](https://insei.github.io/valigo/dev/ai-agents/index.md) — the skill and the documentation in one file.
