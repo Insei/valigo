@@ -1,0 +1,52 @@
+# AEZA benchmark runners
+
+The `AEZA benchmarks` workflow runs the complete GoValidBench suite on a fresh dedicated VM and opens a pull request with the generated page and versioned results. Every run remeasures every configured version; old versions remain in `benchmarks/results`.
+
+## Triggers
+
+- **Actions → AEZA benchmarks → Run workflow** for a manual full run.
+- Publishing a valigo release triggers the same workflow automatically.
+
+Only the trusted `main` branch is checked out for benchmarking. Pull requests do not start VMs.
+
+## GitHub configuration
+
+Add two repository secrets:
+
+- `AEZA_API_KEY` — an AEZA API v2 key with permission to order and delete servers.
+- `RUNNER_GITHUB_TOKEN` — a fine-grained GitHub token with **Administration: read and write** on `Insei/valigo`, used to register and deregister self-hosted runners.
+
+Optional repository variables:
+
+- `AEZA_PRODUCT_ID` — default `150` (`MSK-3`: 4 dedicated vCPU, 8 GB RAM, 120 GB disk).
+- `AEZA_OS` — default `debian_12`.
+
+Run `python3 scripts/aeza_runner.py products` to inspect other currently available VPS plans. Choose a dedicated CPU plan for publication-quality measurements.
+
+## Lifecycle
+
+1. `provision` checks the provisioner tests, creates an hourly VM with auto-renewal disabled and registers a one-job runner.
+2. `benchmark` installs nothing on a shared machine: it runs on the fresh VM, executes `scripts/bench-site.sh --latest --refresh`, uploads artifacts and opens a result PR.
+3. `cleanup` runs with `always()`, deregisters the runner and deletes the VM and temporary SSH key.
+
+The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.
+
+## Local checks
+
+Put local credentials in the repository root's `.env`; Git ignores that file. Do not commit it.
+
+```sh
+AEZA_API_KEY=...
+RUNNER_GITHUB_TOKEN=...
+AEZA_PRODUCT_ID=150
+AEZA_OS=debian_12
+```
+
+Then run:
+
+```sh
+python3 -m unittest discover -s scripts -p 'test_*.py'
+python3 scripts/aeza_runner.py products
+```
+
+`create` and `delete` are real paid operations. `create` orders a VM, and `delete` uses `AEZA_SERVICE_ID`, `AEZA_SSH_KEY_ID` and `RUNNER_NAME` from the corresponding create output.

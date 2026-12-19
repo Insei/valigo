@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the interactive GoValidBench page and keep measurements of every version.
-# Usage: scripts/bench-site.sh [--latest]
+# Usage: scripts/bench-site.sh [--latest] [--refresh]
 # --latest adds the latest release of every library before measuring missing versions.
+# --refresh remeasures every version, which is required for a fresh VM.
 # GO_VERSION selects an exact Go release (default 1.27.0). GOVALIDBENCH_SOURCE and
 # GOVALIDBENCH_REF select the adapter sources while the valigo adapter is reviewed upstream.
 set -euo pipefail
@@ -11,11 +12,14 @@ goVersion=${GO_VERSION:-1.27.0}
 source=${GOVALIDBENCH_SOURCE:-https://github.com/Insei/govalidbench.git}
 ref=${GOVALIDBENCH_REF:-feat/valigo}
 latest=0
-case ${1:-} in
-	--latest) latest=1 ;;
-	"") ;;
-	*) echo "usage: $0 [--latest]" >&2; exit 2 ;;
-esac
+refresh=0
+for arg in "$@"; do
+	case $arg in
+		--latest) latest=1 ;;
+		--refresh) refresh=1 ;;
+		*) echo "usage: $0 [--latest] [--refresh]" >&2; exit 2 ;;
+	esac
+done
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -49,7 +53,11 @@ NODE
 	npm update zod
 fi
 
-go run ./cmd/bench --go "$goVersion" 2>&1 | tee "$work/measure.log"
+refreshArgs=()
+if [ "$refresh" = 1 ]; then
+	refreshArgs=(--refresh)
+fi
+go run ./cmd/bench --go "$goVersion" "${refreshArgs[@]}" 2>&1 | tee "$work/measure.log"
 environment=$(awk '/^Environment / { print $2; exit }' "$work/measure.log")
 if [ -z "$environment" ]; then
 	echo "benchmark environment was not reported" >&2
