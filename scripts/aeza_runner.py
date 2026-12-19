@@ -38,7 +38,7 @@ class APIClient:
         self.baseURL = baseURL.rstrip("/")
         self.token = token
 
-    def request(self, method, path, payload=None):
+    def request(self, method, path, payload=None, attempts=3, sleep=time.sleep):
         headers = {"Accept": "application/json"}
         if self.token:
             headers["x-api-key"] = self.token
@@ -47,20 +47,51 @@ class APIClient:
             data = json.dumps(payload).encode()
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(self.baseURL+path, data=data, headers=headers, method=method)
-        try:
-            with urllib.request.urlopen(req, timeout=30) as response:
-                body = response.read()
-                return json.loads(body) if body else {}
-        except urllib.error.HTTPError as err:
-            raise APIError(f"{method} {path}: HTTP {err.code}", err.code) from err
-        except urllib.error.URLError as err:
-            raise APIError(f"{method} {path}: {err.reason}") from err
+        for attempt in range(attempts):
+            try:
+                with urllib.request.urlopen(req, timeout=30) as response:
+                    body = response.read()
+                    return json.loads(body) if body else {}
+            except urllib.error.HTTPError as err:
+                error = APIError(f"{method} {path}: HTTP {err.code}", err.code)
+                retryable = err.code in {429, 500, 502, 503, 504}
+                cause = err
+            except urllib.error.URLError as err:
+                error = APIError(f"{method} {path}: {err.reason}")
+                retryable = True
+                cause = err
+            if method not in {"GET", "DELETE"} or not retryable or attempt+1 == attempts:
+                raise error from cause
+            sleep(2**attempt)
 
 
 class AezaClient(APIClient):
-    def createSSHKey(self, name, publicKey):
-        result = self.request("POST", "/services/ssh-keys", {"name": name, "publicKey": publicKey, "autoAssign": False})
-        return int(result["id"])
+    def sshKeys(self):
+        return self.request("GET", "/services/ssh-keys").get("items", [])
+
+    def findSSHKey(self, name):
+        for key in self.sshKeys():
+            if key.get("name") == name:
+                return int(key["id"])
+        return 0
+
+    def createSSHKey(self, name, publicKey, attempts=3, sleep=time.sleep):
+        for attempt in range(attempts):
+            try:
+                result = self.request("POST", "/services/ssh-keys", {"name": name, "publicKey": publicKey, "autoAssign": False})
+                return int(result["id"])
+            except APIError as err:
+                if err.statusCode not in {0, 429, 500, 502, 503, 504} or attempt+1 == attempts:
+                    raise
+                sleep(2**attempt)
+                keyID = self.findSSHKey(name)
+                if keyID:
+                    return keyID
+
+    def deleteSSHKeysByName(self, name):
+        for key in self.sshKeys():
+            if key.get("name") == name:
+                self.deleteSSHKey(int(key["id"]))
 
     def createOrder(self, productID, name, osSlug, keyID):
         return self.request("POST", "/services/orders", {
@@ -224,11 +255,13 @@ def createRunner(aeza, github, productID, osSlug, repository, setupScript, run=r
                     aeza.deleteByName(name)
             except APIError:
                 cleanupFailed = True
-            if keyID:
-                try:
+            try:
+                if keyID:
                     aeza.deleteSSHKey(keyID)
-                except APIError:
-                    cleanupFailed = True
+                else:
+                    aeza.deleteSSHKeysByName(name)
+            except APIError:
+                cleanupFailed = True
             if not cleanupFailed:
                 emit("resources_removed", True)
             raise
