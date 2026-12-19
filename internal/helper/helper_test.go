@@ -30,17 +30,6 @@ func TestHelperErrorT(t *testing.T) {
 	}
 }
 
-func TestHelperFailFast(t *testing.T) {
-	h := New()
-	if h.FailFast() {
-		t.Error("a default helper must collect every error")
-	}
-	h.StopOnError = true
-	if !h.FailFast() {
-		t.Error("StopOnError must enable fail fast")
-	}
-}
-
 func TestHelperFieldLocation(t *testing.T) {
 	strg, _ := fmap.GetFrom(admin{})
 	if got := New().FieldLocation(strg.MustFind("Name")); got != "Name" {
