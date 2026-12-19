@@ -14,7 +14,7 @@ Only the trusted `main` branch is checked out for benchmarking. Pull requests do
 Add two repository secrets:
 
 - `AEZA_API_KEY` — an AEZA API v2 key with permission to order and delete servers.
-- `RUNNER_GITHUB_TOKEN` — a fine-grained GitHub token with **Administration: read and write** on `Insei/valigo`, used to register and deregister self-hosted runners.
+- `RUNNER_GITHUB_TOKEN` — a fine-grained GitHub token with **Administration: read and write** on `Insei/valigo`, used to register and deregister self-hosted runners. It must also have permission to create pull requests with the generated benchmark results.
 
 Optional repository variables:
 
