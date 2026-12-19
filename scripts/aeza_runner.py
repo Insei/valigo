@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-import io
 import json
 import os
 import secrets
@@ -14,7 +13,9 @@ from pathlib import Path
 
 
 class APIError(RuntimeError):
-    pass
+    def __init__(self, message, statusCode=0):
+        super().__init__(message)
+        self.statusCode = statusCode
 
 
 def loadDotEnv(path):
@@ -51,7 +52,7 @@ class APIClient:
                 body = response.read()
                 return json.loads(body) if body else {}
         except urllib.error.HTTPError as err:
-            raise APIError(f"{method} {path}: HTTP {err.code}") from err
+            raise APIError(f"{method} {path}: HTTP {err.code}", err.code) from err
         except urllib.error.URLError as err:
             raise APIError(f"{method} {path}: {err.reason}") from err
 
@@ -86,10 +87,20 @@ class AezaClient(APIClient):
         return self.request("GET", "/services").get("items", [])
 
     def deleteService(self, serviceID):
-        return self.request("DELETE", f"/services/{serviceID}")
+        try:
+            return self.request("DELETE", f"/services/{serviceID}")
+        except APIError as err:
+            if err.statusCode == 404:
+                return {}
+            raise
 
     def deleteSSHKey(self, keyID):
-        return self.request("DELETE", f"/services/ssh-keys/{keyID}")
+        try:
+            return self.request("DELETE", f"/services/ssh-keys/{keyID}")
+        except APIError as err:
+            if err.statusCode == 404:
+                return {}
+            raise
 
     def deleteByName(self, name):
         for service in self.services():
@@ -112,7 +123,7 @@ class GitHubClient(APIClient):
                 body = response.read()
                 return json.loads(body) if body else {}
         except urllib.error.HTTPError as err:
-            raise APIError(f"{method} {path}: HTTP {err.code}") from err
+            raise APIError(f"{method} {path}: HTTP {err.code}", err.code) from err
         except urllib.error.URLError as err:
             raise APIError(f"{method} {path}: {err.reason}") from err
 
@@ -192,12 +203,14 @@ def createRunner(aeza, github, productID, osSlug, repository, setupScript, run=r
             emit("service_id", serviceID)
             ip = waitService(aeza, serviceID, sleep=sleep)
             token = github.registrationToken(repository)
-            setup = io.BytesIO((
+            setupPath = Path(work)/"setup.sh"
+            setupPath.write_bytes((
                 f"export GITHUB_REPOSITORY={shlex.quote(repository)}\n"
                 f"export RUNNER_NAME={shlex.quote(name)}\n"
                 f"export RUNNER_REGISTRATION_TOKEN={shlex.quote(token)}\n"
             ).encode() + Path(setupScript).read_bytes())
-            run(["ssh", "-i", str(privateKey), "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15", "root@"+ip, "bash", "-s"], stdin=setup)
+            with open(setupPath, "rb") as setup:
+                run(["ssh", "-i", str(privateKey), "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15", "root@"+ip, "bash", "-s"], stdin=setup)
             github.waitOnline(repository, name, sleep=sleep)
             emit("label", name)
             emit("ip", ip)
