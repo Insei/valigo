@@ -91,3 +91,36 @@ func (m *mockHelper) ErrorT(ctx context.Context, field fmap.Field, value any, lo
 func (m *mockHelper) FieldLocation(field fmap.Field) string {
 	return field.GetStructPath()
 }
+
+type failFastHelperStub struct {
+	pathHelper
+	enabled bool
+}
+
+func (h failFastHelperStub) FailFast() bool {
+	return h.enabled
+}
+
+func TestStopAfterCheck(t *testing.T) {
+	errs := []Error{{Message: "first"}, {Message: "second"}}
+	tests := []struct {
+		name     string
+		h        Helper
+		start    int
+		wantLen  int
+		wantStop bool
+	}{
+		{name: "no new error", h: failFastHelperStub{enabled: true}, start: 2, wantLen: 2},
+		{name: "helper without fail fast", h: &mockHelper{}, wantLen: 2},
+		{name: "fail fast disabled", h: failFastHelperStub{}, wantLen: 2},
+		{name: "truncate to the first error", h: failFastHelperStub{enabled: true}, wantLen: 1, wantStop: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, stop := stopAfterCheck(tt.h, errs, tt.start)
+			if len(got) != tt.wantLen || stop != tt.wantStop {
+				t.Errorf("stopAfterCheck returned %d errors, stop = %v; want %d, %v", len(got), stop, tt.wantLen, tt.wantStop)
+			}
+		})
+	}
+}

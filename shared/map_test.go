@@ -118,6 +118,21 @@ func TestMapAs(t *testing.T) {
 	require.Equal(t, 1, count)
 }
 
+func TestMapSourceStopsAfterFirstError(t *testing.T) {
+	var r rules
+	newLabels(&r).EachKey(func(k *Field[string]) {
+		k.Check(func(string) bool { return false }, "first").Check(func(string) bool {
+			t.Error("the next key rule must be skipped")
+			return false
+		}, "second")
+	})
+	errs := r.validateWithHelper(&mapsSample{Labels: map[string]string{"a": "1", "b": "2"}}, failFastHelperStub{enabled: true})
+	if assert.Len(t, errs, 1) {
+		assert.Equal(t, "first", errs[0].Message)
+		assert.Contains(t, []string{"Labels[a]", "Labels[b]"}, errs[0].Location)
+	}
+}
+
 func TestMapSourceRegistersOneValidationFn(t *testing.T) {
 	var r rules
 	newLabels(&r).EachKey(func(k *Field[string]) {

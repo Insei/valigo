@@ -21,6 +21,7 @@ type Validator struct {
 	validators     map[reflect.Type][]shared.ValidationFn
 	constraints    map[reflect.Type][]shared.Constraint
 	helper         *helper.Helper
+	mode           ValidationMode
 	transformError func(errs []shared.Error) []error
 }
 
@@ -40,6 +41,10 @@ func (v *Validator) ValidateTyped(ctx context.Context, obj any) []shared.Error {
 	errs := (*buf)[:0]
 	for _, validator := range validators {
 		errs = validator(ctx, v.helper, obj, errs)
+		if v.mode == StopOnFirstError && len(errs) > 0 {
+			errs = errs[:1]
+			break
+		}
 	}
 	var result []shared.Error
 	if len(errs) > 0 {
