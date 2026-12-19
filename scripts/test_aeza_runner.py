@@ -19,12 +19,23 @@ class FakeAeza:
     def __init__(self):
         self.calls = []
         self.orderError = False
+        self.keyError = False
         self.transactionStatus = "performed"
         self.serviceStatus = "active"
 
     def createSSHKey(self, name, publicKey):
         self.calls.append(("key", name, publicKey))
+        if self.keyError:
+            raise runner.APIError("key request timed out", 504)
         return 42
+
+    def sshKeys(self):
+        return [{"id": 42, "name": self.calls[0][1]}] if self.calls else []
+
+    def deleteSSHKeysByName(self, name):
+        for key in self.sshKeys():
+            if key["name"] == name:
+                self.deleteSSHKey(key["id"])
 
     def createOrder(self, productID, name, osSlug, keyID):
         self.calls.append(("order", productID, name, osSlug, keyID))
@@ -109,6 +120,13 @@ class RunnerTests(unittest.TestCase):
             self.create(aeza)
         self.assertIn(("delete-key", 42), aeza.calls)
         self.assertTrue(any(call[0] == "delete-name" for call in aeza.calls))
+
+    def testKeyCreationFailureCleansOrphan(self):
+        aeza = FakeAeza()
+        aeza.keyError = True
+        with self.assertRaises(runner.APIError):
+            self.create(aeza)
+        self.assertIn(("delete-key", 42), aeza.calls)
 
     def testSetupFailureCleansService(self):
         aeza = FakeAeza()
@@ -221,8 +239,37 @@ class APITests(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", return_value=response):
             self.assertEqual({}, runner.APIClient("https://example.test", "").request("GET", "/"))
 
+    def testRequestRetriesTemporaryFailures(self):
+        response = mock.Mock()
+        response.read.return_value = b'{"ok":true}'
+        response.__enter__ = mock.Mock(return_value=response)
+        response.__exit__ = mock.Mock(return_value=False)
+        err = urllib.error.HTTPError("url", 504, "failed", {}, io.BytesIO(b""))
+        sleep = mock.Mock()
+        with mock.patch("urllib.request.urlopen", side_effect=[err, response]) as request:
+            client = runner.APIClient("https://example.test", "")
+            self.assertEqual({"ok": True}, client.request("GET", "/", sleep=sleep))
+        self.assertEqual(2, request.call_count)
+        sleep.assert_called_once_with(1)
+
+    def testRequestRetriesNetworkErrors(self):
+        response = mock.Mock()
+        response.read.return_value = b""
+        response.__enter__ = mock.Mock(return_value=response)
+        response.__exit__ = mock.Mock(return_value=False)
+        with mock.patch("urllib.request.urlopen", side_effect=[urllib.error.URLError("offline"), response]) as request:
+            self.assertEqual({}, runner.APIClient("https://example.test", "").request("GET", "/", sleep=lambda _: None))
+        self.assertEqual(2, request.call_count)
+
+    def testRequestDoesNotRetryPosts(self):
+        err = urllib.error.HTTPError("url", 504, "failed", {}, io.BytesIO(b""))
+        with mock.patch("urllib.request.urlopen", side_effect=err) as request:
+            with self.assertRaises(runner.APIError):
+                runner.APIClient("https://example.test", "").request("POST", "/", sleep=lambda _: None)
+        self.assertEqual(1, request.call_count)
+
     def testHTTPError(self):
-        err = urllib.error.HTTPError("url", 500, "failed", {}, io.BytesIO(b""))
+        err = urllib.error.HTTPError("url", 400, "failed", {}, io.BytesIO(b""))
         with mock.patch("urllib.request.urlopen", side_effect=err):
             with self.assertRaises(runner.APIError):
                 runner.APIClient("https://example.test", "").request("GET", "/")
@@ -230,7 +277,55 @@ class APITests(unittest.TestCase):
     def testURLError(self):
         with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
             with self.assertRaises(runner.APIError):
-                runner.APIClient("https://example.test", "").request("GET", "/")
+                runner.APIClient("https://example.test", "").request("GET", "/", attempts=1)
+
+    def testSSHKeyRecoveryAfterTimeout(self):
+        client = runner.AezaClient("https://example.test", "")
+        client.request = mock.Mock(side_effect=[
+            runner.APIError("timeout", 504),
+            {"items": [{"id": 42, "name": "runner"}]},
+        ])
+        sleep = mock.Mock()
+        self.assertEqual(42, client.createSSHKey("runner", "public", sleep=sleep))
+        self.assertEqual(2, client.request.call_count)
+        sleep.assert_called_once_with(1)
+
+    def testSSHKeyRetriesWhenNotCreated(self):
+        client = runner.AezaClient("https://example.test", "")
+        client.request = mock.Mock(side_effect=[
+            runner.APIError("timeout", 504),
+            {"items": []},
+            {"id": 42},
+        ])
+        self.assertEqual(42, client.createSSHKey("runner", "public", sleep=lambda _: None))
+        self.assertEqual(3, client.request.call_count)
+
+    def testSSHKeyRejectsPermanentFailure(self):
+        client = runner.AezaClient("https://example.test", "")
+        client.request = mock.Mock(side_effect=runner.APIError("denied", 403))
+        with self.assertRaises(runner.APIError):
+            client.createSSHKey("runner", "public", sleep=lambda _: None)
+        self.assertEqual(1, client.request.call_count)
+
+    def testSSHKeyRetriesAreBounded(self):
+        client = runner.AezaClient("https://example.test", "")
+        client.request = mock.Mock(side_effect=[
+            runner.APIError("timeout", 504),
+            {"items": []},
+            runner.APIError("timeout", 504),
+        ])
+        with self.assertRaises(runner.APIError):
+            client.createSSHKey("runner", "public", attempts=2, sleep=lambda _: None)
+        self.assertEqual(3, client.request.call_count)
+
+    def testDeleteSSHKeysByName(self):
+        client = runner.AezaClient("https://example.test", "")
+        client.request = mock.Mock(return_value={"items": [{"id": 42, "name": "runner"}, {"id": 43, "name": "other"}]})
+        client.deleteSSHKey = mock.Mock()
+        client.deleteSSHKeysByName("runner")
+        client.deleteSSHKey.assert_called_once_with(42)
+        client.request.return_value = {"items": []}
+        self.assertEqual(0, client.findSSHKey("runner"))
 
     def testGitHubRequests(self):
         github = runner.GitHubClient("https://example.test", "token")

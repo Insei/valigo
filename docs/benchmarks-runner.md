@@ -31,6 +31,8 @@ Run `python3 scripts/aeza_runner.py products` to inspect other currently availab
 
 The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.
 
+Temporary AEZA read and delete failures are retried. If an SSH key creation response is lost, the provisioner looks up the key by its unique name before retrying, and removes any such key when provisioning fails.
+
 ## Local checks
 
 Put local credentials in the repository root's `.env`; Git ignores that file. Do not commit it.
