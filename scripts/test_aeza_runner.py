@@ -190,6 +190,11 @@ class RunnerTests(unittest.TestCase):
     def testRunCommand(self):
         runner.runCommand(["/bin/true"])
 
+    def testSetupUsesFullReleaseAssetNames(self):
+        script = (ROOT/"scripts/aeza-runner-setup.sh").read_text()
+        self.assertIn('installLatest cli/cli gh_ "_linux_amd64"', script)
+        self.assertIn('installLatest actions/runner actions-runner-linux-x64- ""', script)
+
     def testProducts(self):
         client = runner.AezaClient("https://example.test", "")
         client.request = mock.Mock(return_value={"items": [{"id": 1, "name": "plan", "isAvailable": True}]})

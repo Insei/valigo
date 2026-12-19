@@ -216,18 +216,21 @@ def createRunner(aeza, github, productID, osSlug, repository, setupScript, run=r
             emit("ip", ip)
             return {"name": name, "service_id": serviceID, "ssh_key_id": keyID, "ip": ip}
         except Exception:
+            cleanupFailed = False
             try:
                 if serviceID:
                     aeza.deleteService(serviceID)
                 else:
                     aeza.deleteByName(name)
             except APIError:
-                pass
+                cleanupFailed = True
             if keyID:
                 try:
                     aeza.deleteSSHKey(keyID)
                 except APIError:
-                    pass
+                    cleanupFailed = True
+            if not cleanupFailed:
+                emit("resources_removed", True)
             raise
 
 
