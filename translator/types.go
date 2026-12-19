@@ -29,6 +29,19 @@ type Storage interface {
 	Merge(locales map[string]map[string]string)
 }
 
+// SnapshotStorage exposes the registered languages and a revision that changes with the translations.
+// Implement it on a custom storage to support prepared messages.
+type SnapshotStorage interface {
+	StorageRO
+	Languages() []string
+	Revision() uint64
+}
+
+// Preparer is implemented by translators that can prepare immutable messages during configuration.
+type Preparer interface {
+	Prepare(key string, args []any, params map[string]any) *PreparedMessage
+}
+
 // Option interface defines a method for applying options to a translator.
 type Option interface {
 	// apply applies the option to a translator object.
