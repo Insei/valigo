@@ -16,9 +16,9 @@ import (
 	"github.com/insei/valigo/shared"
 )
 
-// Validator holds validation validators of the configured types.
+// Validator holds validation rules of the configured types.
 type Validator struct {
-	validators      map[reflect.Type]shared.ValidationFn
+	validators     map[reflect.Type]shared.ValidationFn
 	constraints    map[reflect.Type][]shared.Constraint
 	helper         *helper.Helper
 	mode           ValidationMode
@@ -127,7 +127,7 @@ func (v *Validator) GetHelper() shared.Helper {
 // It also applies any options passed to the function to the new instance.
 func New(opts ...Option) *Validator {
 	v := &Validator{
-		validators:   make(map[reflect.Type]shared.ValidationFn),
+		validators:  make(map[reflect.Type]shared.ValidationFn),
 		constraints: make(map[reflect.Type][]shared.Constraint),
 		helper:      helper.New(),
 		transformError: func(errs []shared.Error) []error {
