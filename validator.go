@@ -16,9 +16,9 @@ import (
 	"github.com/insei/valigo/shared"
 )
 
-// Validator holds validation pipelines of the configured types.
+// Validator holds validation validators of the configured types.
 type Validator struct {
-	pipelines      map[reflect.Type]shared.ValidationFn
+	validators      map[reflect.Type]shared.ValidationFn
 	constraints    map[reflect.Type][]shared.Constraint
 	helper         *helper.Helper
 	mode           ValidationMode
@@ -31,7 +31,7 @@ type Validator struct {
 // behind pointers and slice elements are shared with the caller and can be modified.
 // It returns nil if there are no errors, no rules for the obj type or obj is a nil pointer.
 func (v *Validator) ValidateTyped(ctx context.Context, obj any) []shared.Error {
-	validate, ok := v.pipelines[reflect.TypeOf(obj)]
+	validate, ok := v.validators[reflect.TypeOf(obj)]
 	if !ok {
 		validate, obj = v.byValue(obj)
 	} else if dataPtr(obj) == nil {
@@ -55,18 +55,18 @@ func (v *Validator) ValidateTyped(ctx context.Context, obj any) []shared.Error {
 // errBuffers reuses the buffers the rules append the errors to, so a validation allocates only the returned errors.
 var errBuffers = sync.Pool{New: func() any { return new([]shared.Error) }}
 
-func sequentialPipeline(pipelines []shared.ValidationFn) shared.ValidationFn {
+func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
 	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
-		for _, validator := range pipelines {
+		for _, validator := range validators {
 			errs = validator(ctx, h, obj, errs)
 		}
 		return errs
 	}
 }
 
-func firstFailurePipeline(pipelines []shared.ValidationFn) shared.ValidationFn {
+func firstFailurePipeline(validators []shared.ValidationFn) shared.ValidationFn {
 	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
-		for _, validator := range pipelines {
+		for _, validator := range validators {
 			errs = validator(ctx, h, obj, errs)
 			if len(errs) > 0 {
 				return errs
@@ -82,7 +82,7 @@ func (v *Validator) byValue(obj any) (shared.ValidationFn, any) {
 	if !val.IsValid() || val.Kind() == reflect.Pointer {
 		return nil, obj
 	}
-	validate, ok := v.pipelines[reflect.PointerTo(val.Type())]
+	validate, ok := v.validators[reflect.PointerTo(val.Type())]
 	if !ok {
 		return nil, obj
 	}
@@ -127,7 +127,7 @@ func (v *Validator) GetHelper() shared.Helper {
 // It also applies any options passed to the function to the new instance.
 func New(opts ...Option) *Validator {
 	v := &Validator{
-		pipelines:   make(map[reflect.Type]shared.ValidationFn),
+		validators:   make(map[reflect.Type]shared.ValidationFn),
 		constraints: make(map[reflect.Type][]shared.Constraint),
 		helper:      helper.New(),
 		transformError: func(errs []shared.Error) []error {
@@ -150,7 +150,7 @@ func New(opts ...Option) *Validator {
 // call it on application start and not concurrently with Validate.
 func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	t := reflect.TypeFor[*T]()
-	delete(v.pipelines, t)
+	delete(v.validators, t)
 	delete(v.constraints, reflect.TypeFor[T]())
 	model := new(T)
 	fields, err := fmap.GetFrom(model)
@@ -166,5 +166,5 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	if v.mode == StopAfterFirstFailure {
 		pipeline = firstFailurePipeline
 	}
-	v.pipelines[t] = pipeline(rules)
+	v.validators[t] = pipeline(rules)
 }
