@@ -206,6 +206,34 @@ func TestStopOnFirstErrorWithWhen(t *testing.T) {
 	})
 }
 
+func TestStopOnFirstErrorByValue(t *testing.T) {
+	v, _ := newValidationModeValidator(WithValidationMode(StopOnFirstError))
+	if errs := v.ValidateTyped(context.Background(), validationModeModel{}); len(errs) != 1 || errs[0].Message != "first-required" {
+		t.Errorf("value validation returned %+v, want the first error", errs)
+	}
+}
+
+func TestStopOnFirstErrorInFieldCustom(t *testing.T) {
+	v := New(WithValidationMode(StopOnFirstError))
+	nextCalled := false
+	Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
+		b.Field(&m.First).Custom(func(context.Context, *shared.FieldCustomHelper, string) []shared.Error {
+			return []shared.Error{{Message: "first"}, {Message: "second"}}
+		})
+		b.Field(&m.Second).Check(func(string) bool {
+			nextCalled = true
+			return false
+		}, "next")
+	})
+	errs := v.ValidateTyped(context.Background(), &validationModeModel{})
+	if len(errs) != 1 || errs[0].Message != "first" {
+		t.Errorf("field Custom errors = %+v, want only the first", errs)
+	}
+	if nextCalled {
+		t.Error("the field after a failed field Custom was called")
+	}
+}
+
 func BenchmarkValidationMode(b *testing.B) {
 	for _, mode := range []ValidationMode{CollectSequential, StopOnFirstError} {
 		name := "collect"
