@@ -14,13 +14,13 @@ v := valigo.New(
 
 All options are optional, a `nil` argument keeps the default.
 
-By default, `CollectSequential` runs fields and their rules in configuration order and collects every error. Execution functions are selected once during `Configure`, so the default validation loop is unchanged. To return after the first failed rule instead, use:
+By default, `CollectSequential` runs fields and their rules in configuration order and collects every error. The execution pipeline is selected once during `Configure`, without mode checks during validation. To stop after the first validation function that returns errors, use:
 
 ```go
-v := valigo.New(valigo.WithValidationMode(valigo.StopOnFirstError))
+v := valigo.New(valigo.WithValidationMode(valigo.StopAfterFirstFailure))
 ```
 
-The stop applies to the whole object, including rules within a field and elements of slices and maps. The first error of a map depends on Go's map iteration order. A struct or field `Custom` can return several errors, but only its first error is kept in this mode. `Or` still checks its next alternatives until one passes; if all fail, it reports the first error of the first alternative. A false `When` condition only skips its rules and doesn't stop the remaining fields.
+The stop applies between the configured validation functions. Every error returned by the first failed function is kept: a field, collection, `Or` or `Custom` can return several errors. Rules and conditions within that function execute normally. A false `When` condition only skips its function and doesn't stop the remaining fields.
 
 ## Configure
 

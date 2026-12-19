@@ -11,22 +11,21 @@ import (
 type ValidationMode uint8
 
 const (
-	// CollectSequential validates fields in configuration order and collects every error.
+	// CollectSequential runs every configured validation function and collects every error.
 	CollectSequential ValidationMode = iota
-	// StopOnFirstError validates fields sequentially and stops after the first error.
-	// Map iteration order determines which map entry can produce that error.
-	StopOnFirstError
+	// StopAfterFirstFailure stops after the first validation function that returns errors.
+	// All errors returned by that function are kept.
+	StopAfterFirstFailure
 )
 
 // WithValidationMode returns an Option that sets the validation mode.
 // The default is CollectSequential. It panics on an unknown mode.
 func WithValidationMode(mode ValidationMode) Option {
 	return optionFunc(func(v *Validator) {
-		if mode > StopOnFirstError {
+		if mode > StopAfterFirstFailure {
 			panic("valigo: unknown validation mode")
 		}
 		v.mode = mode
-		v.helper.StopOnError = mode == StopOnFirstError
 	})
 }
 

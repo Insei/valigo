@@ -39,12 +39,7 @@ type Field[T any] struct {
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
 func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *Field[T] {
-	get := valueGetter[T](field)
-	source := fieldSource[T]
-	if failFast(h) {
-		source = fieldSourceFirstError[T]
-	}
-	return &Field[T]{field: field, h: h, fields: fields, add: source(add, get), root: add,
+	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field)), root: add,
 		rootDescribe: describe, schema: newConstraints(describe, field)}
 }
 
@@ -184,62 +179,27 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 			alts[i] = append(alts[i], fn)
 		}})
 	}
-	if failFast(f.h) {
-		f.add(orFirstError(alts))
-		return f
-	}
-	f.add(orAll(alts))
+	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		n, first := len(errs), len(errs)
+		for i, checks := range alts {
+			start := len(errs)
+			for _, check := range checks {
+				errs = check(ctx, h, obj, v, errs)
+			}
+			if len(errs) == start {
+				clear(errs[n:start])
+				return errs[:n]
+			}
+			if i == 0 {
+				first = len(errs)
+				continue
+			}
+			clear(errs[start:])
+			errs = errs[:start]
+		}
+		return errs[:first]
+	})
 	return f
-}
-
-func orAll[T any](alts [][]checkFn[T]) checkFn[T] {
-	return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-		n, first := len(errs), len(errs)
-		for i, checks := range alts {
-			start := len(errs)
-			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
-			}
-			if len(errs) == start {
-				clear(errs[n:start])
-				return errs[:n]
-			}
-			if i == 0 {
-				first = len(errs)
-				continue
-			}
-			clear(errs[start:])
-			errs = errs[:start]
-		}
-		return errs[:first]
-	}
-}
-
-func orFirstError[T any](alts [][]checkFn[T]) checkFn[T] {
-	return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-		n, first := len(errs), len(errs)
-		for i, checks := range alts {
-			start := len(errs)
-			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
-				if len(errs) > start {
-					errs = firstError(errs, start)
-					break
-				}
-			}
-			if len(errs) == start {
-				clear(errs[n:start])
-				return errs[:n]
-			}
-			if i == 0 {
-				first = len(errs)
-				continue
-			}
-			clear(errs[start:])
-			errs = errs[:start]
-		}
-		return errs[:first]
-	}
 }
 
 // Getter returns a function that reads a pointer to the value of the field of type T or *T from obj,
@@ -262,27 +222,6 @@ func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn
 			v := get(obj)
 			for _, check := range checks {
 				errs = check(ctx, h, obj, v, errs)
-			}
-			return errs
-		})
-	}
-}
-
-func fieldSourceFirstError[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn checkFn[T]) {
-	var checks []checkFn[T]
-	return func(fn checkFn[T]) {
-		checks = append(checks, fn)
-		if len(checks) > 1 {
-			return
-		}
-		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			v := get(obj)
-			for _, check := range checks {
-				start := len(errs)
-				errs = check(ctx, h, obj, v, errs)
-				if len(errs) > start {
-					return firstError(errs, start)
-				}
 			}
 			return errs
 		})

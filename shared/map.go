@@ -115,12 +115,8 @@ func (m *MapFieldConfigurator[K, V]) When(whenFn func(ctx context.Context, value
 
 // EachKey configures rules applied to every key of the map, the location of an error is Labels[key].
 func (m *MapFieldConfigurator[K, V]) EachKey(fn func(key *Field[K])) *MapFieldConfigurator[K, V] {
-	pick := func(k K, _ V) K { return k }
-	source := mapSource[K, V, K]
-	if failFast(m.h) {
-		source = mapSourceFirstError[K, V, K]
-	}
-	fn(&Field[K]{field: m.field, h: m.h, fields: m.fields, add: source(m.add, m.get, pick), schema: m.schema.child(PathPropertyNames)})
+	fn(&Field[K]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(k K, _ V) K { return k }),
+		schema: m.schema.child(PathPropertyNames)})
 	return m
 }
 
@@ -128,12 +124,8 @@ func (m *MapFieldConfigurator[K, V]) EachKey(fn func(key *Field[K])) *MapFieldCo
 // The values of a map aren't addressable: Modify rules, e.g. Trim, change a copy that is checked by the next rules,
 // the map keeps the original value.
 func (m *MapFieldConfigurator[K, V]) EachValue(fn func(value *Field[V])) *MapFieldConfigurator[K, V] {
-	pick := func(_ K, v V) V { return v }
-	source := mapSource[K, V, V]
-	if failFast(m.h) {
-		source = mapSourceFirstError[K, V, V]
-	}
-	fn(&Field[V]{field: m.field, h: m.h, fields: m.fields, add: source(m.add, m.get, pick), schema: m.schema.child(PathAdditionalProperties)})
+	fn(&Field[V]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(_ K, v V) V { return v }),
+		schema: m.schema.child(PathAdditionalProperties)})
 	return m
 }
 
@@ -168,43 +160,6 @@ func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj a
 			*slot = zero
 			slots.Put(slot)
 			slices.SortStableFunc(errs[start:], func(a, b Error) int { return cmp.Compare(a.Location, b.Location) })
-			return errs
-		})
-	}
-}
-
-func mapSourceFirstError[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T) func(fn checkFn[T]) {
-	var checks []checkFn[T]
-	slots := &sync.Pool{New: func() any { return new(T) }}
-	return func(fn checkFn[T]) {
-		checks = append(checks, fn)
-		if len(checks) > 1 {
-			return
-		}
-		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			m := get(obj)
-			if m == nil {
-				return errs
-			}
-			slot := slots.Get().(*T)
-			for k, v := range *m {
-				*slot = pick(k, v)
-				n := len(errs)
-				for _, check := range checks {
-					errs = check(ctx, h, obj, slot, errs)
-					if len(errs) > n {
-						errs = firstError(errs, n)
-						errs[n].Location += "[" + fmt.Sprint(k) + "]"
-						var zero T
-						*slot = zero
-						slots.Put(slot)
-						return errs
-					}
-				}
-			}
-			var zero T
-			*slot = zero
-			slots.Put(slot)
 			return errs
 		})
 	}

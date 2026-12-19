@@ -23,6 +23,7 @@ type builder[T any] struct {
 	v      *Validator
 	obj    *T
 	fields fmap.Storage
+	rules  *[]shared.ValidationFn
 	when   func(ctx context.Context, obj *T) bool
 }
 
@@ -46,8 +47,7 @@ func (c Configurator[T]) add(fn shared.ValidationFn) {
 			return inner(ctx, h, obj, errs)
 		}
 	}
-	t := reflect.TypeFor[*T]()
-	c.b.v.validators[t] = append(c.b.v.validators[t], fn)
+	*c.b.rules = append(*c.b.rules, fn)
 }
 
 // describe returns the registration of the constraints of the rules of T, nil under the struct level When:

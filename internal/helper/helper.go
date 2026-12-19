@@ -16,13 +16,6 @@ type Helper struct {
 	Translator translator.Translator
 	// Location returns the location of a field in the errors.
 	Location func(field fmap.Field) string
-	// StopOnError stops the field and collection rules after their first error.
-	StopOnError bool
-}
-
-// FailFast reports whether validation stops after the first error.
-func (h *Helper) FailFast() bool {
-	return h.StopOnError
 }
 
 // ErrorT returns a shared.Error with the given location, message, and value.
