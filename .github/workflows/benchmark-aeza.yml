@@ -2,8 +2,11 @@ name: AEZA benchmarks
 
 on:
   workflow_dispatch:
-  release:
-    types: [published]
+    inputs:
+      valigo_version:
+        description: "Optional valigo version to measure from main before release, e.g. v0.2.3"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -49,6 +52,8 @@ jobs:
         with:
           ref: main
       - name: Run the complete benchmark suite
+        env:
+          VALIGO_VERSION: ${{ inputs.valigo_version }}
         run: scripts/bench-site.sh --latest --refresh
       - name: Upload benchmark results
         uses: actions/upload-artifact@v4

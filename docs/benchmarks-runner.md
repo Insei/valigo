@@ -4,10 +4,10 @@ The `AEZA benchmarks` workflow runs the complete GoValidBench suite on a fresh d
 
 ## Triggers
 
-- **Actions → AEZA benchmarks → Run workflow** for a manual full run.
-- Publishing a valigo release triggers the same workflow automatically.
+- **Actions → AEZA benchmarks → Run workflow** starts a manual full run.
+- The optional `valigo_version` input adds a prerelease measurement of valigo from `main`, stored under that exact version. Set it to the next tag, review and merge the result PR, then create that tag. Existing versions remain unchanged.
 
-Only the trusted `main` branch is checked out for benchmarking. Pull requests do not start VMs.
+Only the trusted `main` branch is checked out for benchmarking. Pull requests do not start VMs. Releases do not trigger another measurement, so a reviewed prerelease result is not overwritten by a second run.
 
 ## GitHub configuration
 
@@ -26,7 +26,7 @@ Run `python3 scripts/aeza_runner.py products` to inspect other currently availab
 ## Lifecycle
 
 1. `provision` checks the provisioner tests, creates an hourly VM with auto-renewal disabled and registers a one-job runner.
-2. `benchmark` installs nothing on a shared machine: it runs on the fresh VM, executes `scripts/bench-site.sh --latest --refresh`, uploads artifacts and opens a result PR.
+2. `benchmark` installs nothing on a shared machine: it runs on the fresh VM, executes `scripts/bench-site.sh --latest --refresh`, optionally measures `valigo_version` from the valigo checkout, uploads artifacts and opens a result PR.
 3. `cleanup` runs with `always()`, deregisters the runner and deletes the VM and temporary SSH key.
 
 The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.
