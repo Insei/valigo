@@ -72,16 +72,19 @@ func releaseErrorBuffer(errs []shared.Error, buf *[]shared.Error) {
 // errBuffers reuses the buffers the rules append the errors to, so a validation allocates only the returned errors.
 var errBuffers = sync.Pool{New: func() any { return new([]shared.Error) }}
 
-type plainError string
+type plainError struct {
+	message  string
+	location string
+}
 
 func (e plainError) Error() string {
-	return string(e)
+	return shared.Error{Message: e.message, Location: e.location}.Error()
 }
 
 func transformPlainErrors(errs []shared.Error) []error {
 	result := make([]error, len(errs))
 	for i, err := range errs {
-		result[i] = plainError(err.Message)
+		result[i] = plainError{message: err.Message, location: err.Location}
 	}
 	return result
 }
@@ -269,7 +272,7 @@ func New(opts ...Option) *Validator {
 	for _, opt := range opts {
 		opt.apply(v)
 	}
-	if v.helper.PlainErrors() && !v.customTransform {
+	if v.helper.FieldSet() == shared.PlainErrorFields && !v.customTransform {
 		v.transformError = transformPlainErrors
 	}
 	return v

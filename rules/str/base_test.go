@@ -208,7 +208,7 @@ func TestFormatRulesDontAllocate(t *testing.T) {
 
 func TestCodes(t *testing.T) {
 	re := regexp.MustCompile(`^x$`)
-	v := valigo.New()
+	v := valigo.New(valigo.WithErrorFields(valigo.AllErrorFields))
 	valigo.Configure[texts](v, func(c valigo.Configurator[texts], m *texts) {
 		c.Field(&m.Name).As(str.Of).Required().MinLen(5).MaxLen(1).MinRunes(5).MaxRunes(1).AnyOf("x").Regexp(re).Email().URL().
 			IP().IPv4().IPv6().Hostname().UUID().Alphanumeric().Prefix("x").Suffix("x").Contains("x").EqualField(&m.Repeat).

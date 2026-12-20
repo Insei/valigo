@@ -23,7 +23,7 @@ func TestPlainErrors(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			v := New(WithPlainErrors(), WithErrorMode(test.errorMode))
+			v := New(WithErrorFields(PlainErrorFields), WithErrorMode(test.errorMode))
 			configure := func(b Configurator[validationModeModel], m *validationModeModel) {
 				b.Field(&m.First).Check(func(string) bool { return false }, "invalid")
 				b.Field(&m.Second).Check(func(string) bool { return false }, "invalid")
@@ -41,13 +41,17 @@ func TestPlainErrors(t *testing.T) {
 			if len(errs) != want {
 				t.Fatalf("got %d errors, want %d", len(errs), want)
 			}
-			for _, err := range errs {
-				if err.Message != "invalid" || err.Location != "" || err.Value != nil || err.Code != "" || err.Params != nil {
-					t.Errorf("plain error contains metadata: %+v", err)
+			for i, err := range errs {
+				wantLocation := "First"
+				if i == 1 {
+					wantLocation = "Second"
+				}
+				if err.Message != "invalid" || err.Location != wantLocation || err.Value != nil || err.Code != "" || err.Params != nil {
+					t.Errorf("plain error contains unexpected metadata: %+v", err)
 				}
 			}
 			transformed := v.Validate(context.Background(), &validationModeModel{})
-			if len(transformed) != want || transformed[0].Error() != "invalid" {
+			if len(transformed) != want || transformed[0].Error() != "invalid (First)" {
 				t.Errorf("plain Validate = %v", transformed)
 			}
 		})
@@ -55,21 +59,21 @@ func TestPlainErrors(t *testing.T) {
 }
 
 func TestPlainErrorsFromCustom(t *testing.T) {
-	v := New(WithPlainErrors())
+	v := New(WithErrorFields(PlainErrorFields))
 	Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
 		b.Custom(func(ctx context.Context, h shared.StructCustomHelper, obj *validationModeModel) []shared.Error {
 			return []shared.Error{h.ErrorT(ctx, &obj.First, obj.First, "custom")}
 		})
 	})
 	errs := v.ValidateTyped(context.Background(), &validationModeModel{})
-	if len(errs) != 1 || errs[0].Message != "custom" || errs[0].Location != "" || errs[0].Value != nil || errs[0].Code != "" {
+	if len(errs) != 1 || errs[0].Message != "custom" || errs[0].Location != "First" || errs[0].Value != nil || errs[0].Code != "" {
 		t.Errorf("custom plain error = %+v", errs)
 	}
 }
 
 func TestCustomTransformerRetainsErrors(t *testing.T) {
 	var retained []shared.Error
-	v := New(WithPlainErrors(), WithErrorsTransformer(func(errs []shared.Error) []error {
+	v := New(WithErrorFields(PlainErrorFields), WithErrorsTransformer(func(errs []shared.Error) []error {
 		retained = errs
 		return []error{errors.New(errs[0].Message)}
 	}))
@@ -93,6 +97,62 @@ func TestCustomTransformerRetainsErrors(t *testing.T) {
 	}
 }
 
+type countingErrorTranslator struct {
+	calls int
+}
+
+func (t *countingErrorTranslator) ErrorT(_ context.Context, format string, _ ...any) error {
+	t.calls++
+	return errors.New(format)
+}
+
+func (t *countingErrorTranslator) T(_ context.Context, format string, _ ...any) string {
+	t.calls++
+	return format
+}
+
+func TestStructuredErrorFields(t *testing.T) {
+	tr := &countingErrorTranslator{}
+	v := New(WithTranslator(tr), WithErrorFields(StructuredErrorFields))
+	Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
+		b.Field(&m.First).As(str.Of).MinLen(3)
+	})
+	errs := v.ValidateTyped(context.Background(), &validationModeModel{First: "x"})
+	if len(errs) != 1 {
+		t.Fatalf("got %d errors, want 1", len(errs))
+	}
+	err := errs[0]
+	if err.Message != "" || err.Location != "First" || err.Value != "x" || err.Code != "string.min_len" || err.Params["min"] != 3 {
+		t.Errorf("structured error = %+v", err)
+	}
+	if tr.calls != 0 {
+		t.Error("structured mode translated a message")
+	}
+	if got := err.Error(); got != "string.min_len (First: x)" {
+		t.Errorf("structured Error() = %q", got)
+	}
+}
+
+func TestCustomErrorFields(t *testing.T) {
+	v := New(WithErrorFields(ErrorLocation | ErrorCode))
+	Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
+		b.Field(&m.First).Check(func(string) bool { return false }, "invalid")
+	})
+	errs := v.ValidateTyped(context.Background(), &validationModeModel{})
+	if len(errs) != 1 || errs[0].Message != "" || errs[0].Location != "First" || errs[0].Value != nil || errs[0].Code != "invalid" || errs[0].Params != nil {
+		t.Errorf("custom error fields = %+v", errs)
+	}
+}
+
+func TestErrorFieldsRejectsUnknownBits(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("WithErrorFields accepted unknown bits")
+		}
+	}()
+	New(WithErrorFields(ErrorFields(255)))
+}
+
 func BenchmarkPlainErrors(b *testing.B) {
 	for _, count := range []int{1, 4, 25} {
 		b.Run(fmt.Sprintf("errors=%d", count), func(b *testing.B) {
@@ -110,7 +170,7 @@ func BenchmarkPlainErrors(b *testing.B) {
 						b.Run(name, func(b *testing.B) {
 							v := New()
 							if plain {
-								v = New(WithPlainErrors())
+								v = New(WithErrorFields(PlainErrorFields))
 							}
 							Configure[validationModeModel](v, func(c Configurator[validationModeModel], m *validationModeModel) {
 								for range count {
@@ -144,7 +204,7 @@ func BenchmarkPlainValidate(b *testing.B) {
 		b.Run(name, func(b *testing.B) {
 			v := New()
 			if plain {
-				v = New(WithPlainErrors())
+				v = New(WithErrorFields(PlainErrorFields))
 			}
 			Configure[validationModeModel](v, func(c Configurator[validationModeModel], m *validationModeModel) {
 				for range 25 {

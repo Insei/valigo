@@ -38,15 +38,14 @@ func TestHelperFieldLocation(t *testing.T) {
 	}
 }
 
-func TestHelperErrorParamsAt(t *testing.T) {
+func TestHelperMessageParams(t *testing.T) {
 	h := New()
-	err := h.ErrorParamsAt(context.Background(), "v", "validation:string:Cannot be longer than %d characters", []any{3}, map[string]any{"max": 3}, "custom.Name")
-	if err.Message != "Cannot be longer than 3 characters" || err.Location != "custom.Name" || err.Value != "v" || err.Code == "" {
-		t.Errorf("ErrorParamsAt: %+v", err)
+	if got := h.MessageParams(context.Background(), "validation:string:Cannot be longer than %d characters", []any{3}, map[string]any{"max": 3}); got != "Cannot be longer than 3 characters" {
+		t.Errorf("MessageParams = %q", got)
 	}
 	h.Translator = plainTranslator{}
-	if err := h.ErrorParamsAt(context.Background(), nil, "key", nil, nil, "Name"); err.Message != "plain key" {
-		t.Errorf("ErrorParamsAt of a translator without parameters: %+v", err)
+	if got := h.MessageParams(context.Background(), "key", nil, nil); got != "plain key" {
+		t.Errorf("MessageParams = %q", got)
 	}
 }
 
@@ -68,12 +67,12 @@ func TestPrepareMessage(t *testing.T) {
 
 func TestHelperPlainErrors(t *testing.T) {
 	h := New()
-	if h.PlainErrors() {
-		t.Error("the default helper must be typed")
+	if h.FieldSet() != shared.TypedErrorFields {
+		t.Error("the default helper must use typed fields")
 	}
-	h.Plain = true
-	if !h.PlainErrors() {
-		t.Error("Plain must enable plain errors")
+	h.Fields = shared.PlainErrorFields
+	if h.FieldSet() != shared.PlainErrorFields {
+		t.Error("PlainErrorFields must select plain errors")
 	}
 	strg, _ := fmap.GetFrom(admin{})
 	field := strg.MustFind("Name")
@@ -81,11 +80,11 @@ func TestHelperPlainErrors(t *testing.T) {
 	args := []any{3}
 	params := map[string]any{"max": 3}
 	for name, err := range map[string]shared.Error{
-		"ErrorT":        h.ErrorT(context.Background(), field, "v", key, args...),
-		"ErrorParams":   h.ErrorParams(context.Background(), field, "v", key, args, params),
-		"ErrorParamsAt": h.ErrorParamsAt(context.Background(), "v", key, args, params, "custom.Name"),
+		"ErrorT":      h.ErrorT(context.Background(), field, "v", key, args...),
+		"ErrorParams": h.ErrorParams(context.Background(), field, "v", key, args, params),
 	} {
-		if err.Message != "Cannot be longer than 3 characters" || err.Location != "" || err.Value != nil || err.Code != "" {
+		wantLocation := "Name"
+		if err.Message != "Cannot be longer than 3 characters" || err.Location != wantLocation || err.Value != nil || err.Code != "" {
 			t.Errorf("%s returned metadata: %+v", name, err)
 		}
 	}
@@ -109,6 +108,12 @@ func TestHelperErrorParams(t *testing.T) {
 	if err.Message != "Cannot be longer than 3 characters" || err.Location != "Name" || err.Code != "validation:string:Cannot be longer than %d characters" {
 		t.Errorf("ErrorParams: %+v", err)
 	}
+	h.Fields = shared.StructuredErrorFields
+	err = h.ErrorParams(context.Background(), field, "v", "key", nil, map[string]any{"max": 3})
+	if err.Message != "" || err.Location != "Name" || err.Value != "v" || err.Code != "key" || err.Params["max"] != 3 {
+		t.Errorf("structured ErrorParams: %+v", err)
+	}
+	h.Fields = shared.TypedErrorFields
 	h.Translator = plainTranslator{}
 	if err := h.ErrorParams(context.Background(), field, "v", "k", nil, nil); err.Message != "plain k" {
 		t.Errorf("ErrorParams of a translator without the parameters: %+v", err)

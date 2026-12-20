@@ -45,6 +45,10 @@ func (pathHelper) FieldLocation(field fmap.Field) string {
 	return field.GetStructPath()
 }
 
+func (pathHelper) FieldSet() ErrorFields {
+	return AllErrorFields
+}
+
 // sampleModel is the model of the sample fields, its nested structs are allocated like in valigo.Configure.
 var sampleModel = &sample{Inner: &inner{}}
 

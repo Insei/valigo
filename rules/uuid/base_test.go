@@ -61,7 +61,7 @@ func TestRules(t *testing.T) {
 			name: "any of",
 			cfg:  func(c valigo.Configurator[ids], m *ids) { c.Field(&m.ID).As(vuuid.Of).AnyOf(id1) },
 			obj:  &ids{ID: id2},
-			want: []shared.Error{{Location: "ID", Message: "Only [" + id1.String() + "] values is allowed", Value: id2, Code: "uuid.any_of", Params: map[string]any{"values": []uuid.UUID{id1}}}},
+			want: []shared.Error{{Location: "ID", Message: "Only [" + id1.String() + "] values is allowed", Value: id2, Code: "uuid.any_of"}},
 		},
 		{
 			name: "any of skips nil pointer",
@@ -92,7 +92,7 @@ func TestRules(t *testing.T) {
 			name: "slice length",
 			cfg:  func(c valigo.Configurator[ids], m *ids) { c.Slice(&m.IDs).As(vuuid.Slice).MinLen(1).MaxLen(1) },
 			obj:  &ids{IDs: []uuid.UUID{id1, id2}},
-			want: []shared.Error{{Location: "IDs", Message: "Cannot contain more than 1 element", Value: 2, Code: "slice.max_len", Params: map[string]any{"max": 1}}},
+			want: []shared.Error{{Location: "IDs", Message: "Cannot contain more than 1 element", Value: 2, Code: "slice.max_len"}},
 		},
 		{
 			name: "slice required",
@@ -106,7 +106,7 @@ func TestRules(t *testing.T) {
 			name: "slice any of",
 			cfg:  func(c valigo.Configurator[ids], m *ids) { c.Slice(&m.IDPtrs).As(vuuid.Slice).AnyOf(id1) },
 			obj:  &ids{IDPtrs: []*uuid.UUID{&id1, nil, &id2}},
-			want: []shared.Error{{Location: "IDPtrs[2]", Message: "Only [" + id1.String() + "] values is allowed", Value: id2, Code: "uuid.any_of", Params: map[string]any{"values": []uuid.UUID{id1}}}},
+			want: []shared.Error{{Location: "IDPtrs[2]", Message: "Only [" + id1.String() + "] values is allowed", Value: id2, Code: "uuid.any_of"}},
 		},
 		{
 			name: "slice each",

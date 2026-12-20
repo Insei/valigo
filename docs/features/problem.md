@@ -97,10 +97,7 @@ Output:
       "detail": "Не может содержать больше 2 элементов",
       "pointer": "#/tags",
       "location": "tags",
-      "code": "slice.max_len",
-      "params": {
-        "max": 2
-      }
+      "code": "slice.max_len"
     },
     {
       "detail": "Должно содержать только латинские буквы и цифры",
