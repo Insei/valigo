@@ -10,6 +10,7 @@ type PreparedMessage struct {
 	messages         map[string]string
 	defaultLang      string
 	preferredLangsFn func(context.Context) []string
+	translate        func(context.Context) string
 }
 
 // Get returns the prepared message for the languages of ctx.
@@ -29,6 +30,18 @@ func (p *PreparedMessage) Get(ctx context.Context) (string, bool) {
 	}
 	message, ok := p.messages[p.defaultLang]
 	return message, ok
+}
+
+// Resolve returns a prepared message or translates directly when its storage has changed.
+// It never writes to the prepared set.
+func (p *PreparedMessage) Resolve(ctx context.Context) string {
+	if message, ok := p.Get(ctx); ok {
+		return message
+	}
+	if p.translate == nil {
+		return ""
+	}
+	return p.translate(ctx)
 }
 
 // Prepare returns an immutable message set when the storage supports snapshots.
@@ -62,6 +75,9 @@ func (t *translator) Prepare(key string, args []any, params map[string]any) *Pre
 		messages:         messages,
 		defaultLang:      t.defaultLang,
 		preferredLangsFn: t.getPreferredLanguages,
+		translate: func(ctx context.Context) string {
+			return t.TParams(ctx, key, args, params)
+		},
 	}
 }
 

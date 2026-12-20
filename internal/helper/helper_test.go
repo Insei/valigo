@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/insei/fmap/v3"
+	"github.com/insei/valigo/shared"
 )
 
 type admin struct {
@@ -46,6 +47,22 @@ func TestHelperErrorParamsAt(t *testing.T) {
 	h.Translator = plainTranslator{}
 	if err := h.ErrorParamsAt(context.Background(), nil, "key", nil, nil, "Name"); err.Message != "plain key" {
 		t.Errorf("ErrorParamsAt of a translator without parameters: %+v", err)
+	}
+}
+
+func TestPrepareMessage(t *testing.T) {
+	h := New()
+	msg := shared.M("string.max_len", "validation:string:Cannot be longer than %d characters", shared.P("max", 3))
+	prepared := h.PrepareMessage(msg)
+	if prepared == nil {
+		t.Fatal("the default translator must prepare messages")
+	}
+	if got := prepared.Resolve(context.Background()); got != "Cannot be longer than 3 characters" {
+		t.Errorf("prepared message = %q", got)
+	}
+	h.Translator = plainTranslator{}
+	if got := h.PrepareMessage(msg); got != nil {
+		t.Error("a translator without Preparer must use the direct path")
 	}
 }
 

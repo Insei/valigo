@@ -52,6 +52,7 @@ func TestPreparedMessage(t *testing.T) {
 	prepared := preparer.Prepare("greet", []any{"Ann"}, nil)
 	require.NotNil(t, prepared)
 	assert.Equal(t, "Hello, Ann!", mustPrepared(t, prepared, context.Background()))
+	assert.Equal(t, "Hello, Ann!", prepared.Resolve(context.Background()))
 	assert.Equal(t, "Привет, Ann!", mustPrepared(t, prepared, ContextWithLanguages(context.Background(), "ru")))
 	assert.Equal(t, "Hello, Ann!", mustPrepared(t, prepared, ContextWithLanguages(context.Background(), "unknown")), "fallback to English")
 
@@ -90,6 +91,7 @@ func TestPreparedMessageRevision(t *testing.T) {
 	if _, ok := prepared.Get(context.Background()); ok {
 		t.Error("a message from the previous storage revision was used")
 	}
+	assert.Equal(t, "Updated, Ann!", prepared.Resolve(context.Background()))
 	assert.Equal(t, "Updated, Ann!", tr.T(context.Background(), "greet", "Ann"))
 
 	fresh := tr.(Preparer).Prepare("greet", []any{"Ann"}, nil)
@@ -122,6 +124,7 @@ func TestPreparedMessageConcurrent(t *testing.T) {
 	if _, ok := zero.Get(context.Background()); ok {
 		t.Error("a zero PreparedMessage must be unusable")
 	}
+	assert.Empty(t, zero.Resolve(context.Background()))
 }
 
 func TestPrepareFallbacks(t *testing.T) {
