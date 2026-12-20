@@ -56,6 +56,14 @@ func (h *Helper) ErrorParamsAt(ctx context.Context, value any, localeKey string,
 	return shared.Error{Location: location, Message: message, Value: value, Code: localeKey}
 }
 
+// PrepareMessage prepares an immutable message when the translator supports it.
+func (h *Helper) PrepareMessage(msg shared.Msg) *translator.PreparedMessage {
+	if preparer, ok := h.Translator.(translator.Preparer); ok {
+		return preparer.Prepare(msg.Key, msg.Args, msg.Params)
+	}
+	return nil
+}
+
 // FieldLocation returns the location of the field in errors.
 func (h *Helper) FieldLocation(field fmap.Field) string {
 	return h.Location(field)

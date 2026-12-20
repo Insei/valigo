@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/insei/fmap/v3"
+	"github.com/insei/valigo/translator"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -142,6 +143,15 @@ func (h *errorPlanTestHelper) ErrorParamsAt(_ context.Context, value any, key st
 	return Error{Location: location, Message: format(key, args...), Value: value, Code: key}
 }
 
+type preparedErrorHelper struct {
+	*errorPlanTestHelper
+	prepared *translator.PreparedMessage
+}
+
+func (h *preparedErrorHelper) PrepareMessage(Msg) *translator.PreparedMessage {
+	return h.prepared
+}
+
 func TestErrorPlan(t *testing.T) {
 	h := &errorPlanTestHelper{}
 	msg := M("string.max_len", "max %d", P("max", 3))
@@ -158,6 +168,19 @@ func TestErrorPlan(t *testing.T) {
 	wantParams := want
 	wantParams.Message = "maxmap[max:3]"
 	assert.Equal(t, wantParams, withParams.build(context.Background(), "abcd"))
+
+	storage := translator.NewInMemStorage(translator.WithInMemData(map[string]map[string]string{
+		"en": {"max %d": "prepared %d"},
+	}))
+	tr := translator.New(translator.WithStorage(storage))
+	ph := &preparedErrorHelper{
+		errorPlanTestHelper: &errorPlanTestHelper{},
+		prepared:            tr.(translator.Preparer).Prepare(msg.Key, msg.Args, msg.Params),
+	}
+	preparedPlan := newErrorPlan(ph, sampleField(t, "Text"), msg)
+	wantPrepared := want
+	wantPrepared.Message = "prepared 3"
+	assert.Equal(t, wantPrepared, preparedPlan.build(context.Background(), "abcd"))
 }
 
 func TestMsgErrorParams(t *testing.T) {

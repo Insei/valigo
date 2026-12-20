@@ -5,6 +5,8 @@ import (
 	"maps"
 
 	"github.com/insei/fmap/v3"
+
+	"github.com/insei/valigo/translator"
 )
 
 // Param is a named parameter of a message: P("max", 64).
@@ -79,8 +81,19 @@ type errorPlanHelper interface {
 	ErrorParamsAt(ctx context.Context, value any, key string, args []any, params map[string]any, location string) Error
 }
 
+type errorPreparer interface {
+	PrepareMessage(msg Msg) *translator.PreparedMessage
+}
+
 func newErrorPlan(h Helper, field fmap.Field, msg Msg) errorPlan {
 	location := h.FieldLocation(field)
+	if preparer, ok := h.(errorPreparer); ok {
+		if prepared := preparer.PrepareMessage(msg); prepared != nil {
+			return errorPlan{build: func(ctx context.Context, value any) Error {
+				return Error{Location: location, Message: prepared.Resolve(ctx), Value: value, Code: msg.Code, Params: msg.Params}
+			}}
+		}
+	}
 	if ph, ok := h.(errorPlanHelper); ok {
 		return errorPlan{build: func(ctx context.Context, value any) Error {
 			err := ph.ErrorParamsAt(ctx, value, msg.Key, msg.Args, msg.Params, location)
