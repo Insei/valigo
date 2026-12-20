@@ -147,12 +147,17 @@ func TestErrorPlan(t *testing.T) {
 	msg := M("string.max_len", "max %d", P("max", 3))
 	plan := newErrorPlan(h, sampleField(t, "Text"), msg)
 	want := Error{Location: "Text", Message: "max 3", Value: "abcd", Code: "string.max_len", Params: map[string]any{"max": 3}}
-	assert.Equal(t, want, plan.build(context.Background(), h, "abcd"))
-	assert.Equal(t, want, plan.build(context.Background(), h, "abcd"))
+	assert.Equal(t, want, plan.build(context.Background(), "abcd"))
+	assert.Equal(t, want, plan.build(context.Background(), "abcd"))
 	assert.Equal(t, 1, h.locationCalls, "location must be computed with the plan")
 
 	fallback := newErrorPlan(pathHelper{}, sampleField(t, "Text"), msg)
-	assert.Equal(t, want, fallback.build(context.Background(), pathHelper{}, "abcd"))
+	assert.Equal(t, want, fallback.build(context.Background(), "abcd"))
+
+	withParams := newErrorPlan(paramsPathHelper{}, sampleField(t, "Text"), M("string.max_len", "max", P("max", 3)))
+	wantParams := want
+	wantParams.Message = "maxmap[max:3]"
+	assert.Equal(t, wantParams, withParams.build(context.Background(), "abcd"))
 }
 
 func TestMsgErrorParams(t *testing.T) {

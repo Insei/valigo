@@ -157,7 +157,7 @@ func (s *SliceFieldConfigurator[E]) check(ok func(n int) bool, msg Msg) {
 		if !present || ok(elems.n) {
 			return errs
 		}
-		return append(errs, plan.build(ctx, h, elems.n))
+		return append(errs, plan.build(ctx, elems.n))
 	})
 }
 
@@ -185,7 +185,7 @@ func (s *SliceFieldConfigurator[E]) Required() *SliceFieldConfigurator[E] {
 		if elems, _ := get(obj); elems.n > 0 {
 			return errs
 		}
-		return append(errs, plan.build(ctx, h, nil))
+		return append(errs, plan.build(ctx, nil))
 	})
 	return s
 }
