@@ -14,8 +14,6 @@ on:
 permissions:
   # the versions of the documentation are stored in the gh-pages branch by mike
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -55,23 +53,14 @@ jobs:
           fi
           mike set-default --push latest
 
-      - name: Checkout the site
+      - name: Publish the root llms files
         run: |
-          # mike builds the version into the site directory, the published site is checked out to another one
           git fetch origin gh-pages --depth=1
           git worktree add pages origin/gh-pages
           # llms.txt of the latest version is also at the root of the site, where the agents look for it first
           cp -L pages/latest/llms.txt pages/latest/llms-full.txt pages/ 2>/dev/null || true
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: pages
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+          git -C pages add llms.txt llms-full.txt
+          if ! git -C pages diff --cached --quiet; then
+            git -C pages commit -m "docs: update root llms files"
+            git -C pages push origin HEAD:gh-pages
+          fi
