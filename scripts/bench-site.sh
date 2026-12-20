@@ -11,7 +11,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 goVersion=${GO_VERSION:-1.27.0}
 source=${GOVALIDBENCH_SOURCE:-https://github.com/Insei/govalidbench.git}
-ref=${GOVALIDBENCH_REF:-feat/valigo}
+ref=${GOVALIDBENCH_REF:-feat/valigo-prerelease}
 latest=0
 refresh=0
 for arg in "$@"; do
