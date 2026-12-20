@@ -41,18 +41,36 @@ func TestPlainErrors(t *testing.T) {
 			if len(errs) != want {
 				t.Fatalf("got %d errors, want %d", len(errs), want)
 			}
-			for i, err := range errs {
-				wantLocation := "First"
-				if i == 1 {
-					wantLocation = "Second"
+			wantLocations := []string{"First"}
+			if test.errorMode != StopAfterFirstFailure {
+				wantLocations = []string{"First", "Second"}
+			}
+			if test.parallel && test.errorMode == StopAfterFirstFailure {
+				if location := errs[0].Location; location != "First" && location != "Second" {
+					t.Fatalf("unexpected parallel winner location: %q", location)
+				} else {
+					wantLocations[0] = location
 				}
-				if err.Message != "invalid" || err.Location != wantLocation || err.Value != nil || err.Code != "" || err.Params != nil {
+			}
+			for i, err := range errs {
+				if err.Message != "invalid" || err.Location != wantLocations[i] || err.Value != nil || err.Code != "" || err.Params != nil {
 					t.Errorf("plain error contains unexpected metadata: %+v", err)
 				}
 			}
 			transformed := v.Validate(context.Background(), &validationModeModel{})
-			if len(transformed) != want || transformed[0].Error() != "invalid (First)" {
-				t.Errorf("plain Validate = %v", transformed)
+			if len(transformed) != want {
+				t.Fatalf("plain Validate returned %d errors, want %d", len(transformed), want)
+			}
+			gotMessage := transformed[0].Error()
+			if test.parallel && test.errorMode == StopAfterFirstFailure {
+				if gotMessage != "invalid (First)" && gotMessage != "invalid (Second)" {
+					t.Errorf("plain Validate = %v", transformed)
+				}
+				return
+			}
+			wantMessage := "invalid (" + wantLocations[0] + ")"
+			if gotMessage != wantMessage {
+				t.Errorf("plain Validate = %v, want %q", transformed, wantMessage)
 			}
 		})
 	}
