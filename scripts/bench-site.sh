@@ -5,6 +5,7 @@
 # --refresh remeasures every version, which is required for a fresh VM.
 # GO_VERSION selects an exact Go release (default 1.27.0). GOVALIDBENCH_SOURCE and
 # GOVALIDBENCH_REF select the adapter sources while the valigo adapter is reviewed upstream.
+# VALIGO_VERSION additionally measures valigo from this checkout under that release version.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -58,6 +59,20 @@ if [ "$refresh" = 1 ]; then
 	refreshArgs=(--refresh)
 fi
 go run ./cmd/bench --go "$goVersion" "${refreshArgs[@]}" 2>&1 | tee "$work/measure.log"
+if [ -n "${VALIGO_VERSION:-}" ]; then
+	node --input-type=module - "$VALIGO_VERSION" <<'NODE'
+import fs from 'node:fs'
+const version = process.argv[2]
+const file = 'benchmarks/testdata/valigo/library.json'
+const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+if (!data.versions.includes(version)) {
+  data.versions.push(version)
+  fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n')
+}
+NODE
+	go run ./cmd/bench --go "$goVersion" --library valigo --version "$VALIGO_VERSION" \
+		--replace "github.com/insei/valigo=$root" --refresh 2>&1 | tee "$work/measure-valigo.log"
+fi
 environment=$(awk '/^Environment / { print $2; exit }' "$work/measure.log")
 if [ -z "$environment" ]; then
 	echo "benchmark environment was not reported" >&2
