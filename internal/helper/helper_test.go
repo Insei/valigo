@@ -37,6 +37,18 @@ func TestHelperFieldLocation(t *testing.T) {
 	}
 }
 
+func TestHelperErrorParamsAt(t *testing.T) {
+	h := New()
+	err := h.ErrorParamsAt(context.Background(), "v", "validation:string:Cannot be longer than %d characters", []any{3}, map[string]any{"max": 3}, "custom.Name")
+	if err.Message != "Cannot be longer than 3 characters" || err.Location != "custom.Name" || err.Value != "v" || err.Code == "" {
+		t.Errorf("ErrorParamsAt: %+v", err)
+	}
+	h.Translator = plainTranslator{}
+	if err := h.ErrorParamsAt(context.Background(), nil, "key", nil, nil, "Name"); err.Message != "plain key" {
+		t.Errorf("ErrorParamsAt of a translator without parameters: %+v", err)
+	}
+}
+
 // plainTranslator is a translator without the named parameters.
 type plainTranslator struct{}
 

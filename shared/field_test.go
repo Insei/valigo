@@ -352,3 +352,23 @@ func TestOr(t *testing.T) {
 	assert.Equal(t, "x", *Getter[string](sampleField(t, "Inner.Text"))(&sample{Inner: &inner{Text: "x"}}))
 	assert.Nil(t, Getter[string](sampleField(t, "Inner.Text"))(&sample{}))
 }
+
+func TestCheckWithPrecomputesLocations(t *testing.T) {
+	var r rules
+	h := &errorPlanTestHelper{}
+	NewValueField[string](sampleField(t, "Text"), h, sampleFields, r.add, nil).
+		CheckWith(&sampleModel.Label2, func(v, other string) bool { return v == other }, "equal to %s")
+	if h.locationCalls != 2 {
+		t.Fatalf("got %d location calls after configuration, want 2", h.locationCalls)
+	}
+	for range 2 {
+		var errs []Error
+		for _, fn := range r {
+			errs = fn(context.Background(), h, &sample{Text: "a", Label2: "b"}, errs)
+		}
+		assert.Equal(t, []Error{{
+			Location: "Text", Message: "equal to Label2", Value: "a", Code: "equal to %s", Params: map[string]any{"field": "Label2"},
+		}}, errs)
+	}
+	assert.Equal(t, 2, h.locationCalls, "validation must use precomputed locations")
+}

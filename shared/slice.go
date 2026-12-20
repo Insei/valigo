@@ -150,13 +150,14 @@ func (s *SliceFieldConfigurator[E]) EachField() *Field[E] {
 }
 
 func (s *SliceFieldConfigurator[E]) check(ok func(n int) bool, msg Msg) {
-	field, get := s.field, s.get
+	get := s.get
+	plan := newErrorPlan(s.h, s.field, msg)
 	s.add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 		elems, present := get(obj)
 		if !present || ok(elems.n) {
 			return errs
 		}
-		return append(errs, msg.Error(ctx, h, field, elems.n))
+		return append(errs, plan.build(ctx, h, elems.n))
 	})
 }
 
@@ -178,12 +179,13 @@ func (s *SliceFieldConfigurator[E]) MinLen(minLen int) *SliceFieldConfigurator[E
 func (s *SliceFieldConfigurator[E]) Required() *SliceFieldConfigurator[E] {
 	s.schema.add(KeywordRequired, true)
 	s.schema.add("minItems", 1)
-	field, get, msg := s.field, s.get, M("slice.required", sliceRequiredLocaleKey)
+	get := s.get
+	plan := newErrorPlan(s.h, s.field, M("slice.required", sliceRequiredLocaleKey))
 	s.add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 		if elems, _ := get(obj); elems.n > 0 {
 			return errs
 		}
-		return append(errs, msg.Error(ctx, h, field, nil))
+		return append(errs, plan.build(ctx, h, nil))
 	})
 	return s
 }

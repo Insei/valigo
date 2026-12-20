@@ -71,6 +71,29 @@ type paramsHelper interface {
 	ErrorParams(ctx context.Context, field fmap.Field, value any, key string, args []any, params map[string]any) Error
 }
 
+type errorPlan struct {
+	msg      Msg
+	field    fmap.Field
+	location string
+}
+
+func newErrorPlan(h Helper, field fmap.Field, msg Msg) errorPlan {
+	return errorPlan{msg: msg, field: field, location: h.FieldLocation(field)}
+}
+
+type errorPlanHelper interface {
+	ErrorParamsAt(ctx context.Context, value any, key string, args []any, params map[string]any, location string) Error
+}
+
+func (p errorPlan) build(ctx context.Context, h Helper, value any) Error {
+	if ph, ok := h.(errorPlanHelper); ok {
+		err := ph.ErrorParamsAt(ctx, value, p.msg.Key, p.msg.Args, p.msg.Params, p.location)
+		err.Code, err.Params = p.msg.Code, p.msg.Params
+		return err
+	}
+	return p.msg.Error(ctx, h, p.field, value)
+}
+
 // key returns the message of a rule configured by a locale key, its code is the key.
 func key(localeKey string, args []any) Msg {
 	return Msg{Code: localeKey, Key: localeKey, Args: args}

@@ -40,13 +40,14 @@ func (m *MapFieldConfigurator[K, V]) As[R any](conv func(m *MapFieldConfigurator
 }
 
 func (m *MapFieldConfigurator[K, V]) check(ok func(n int) bool, msg Msg) {
-	field, get := m.field, m.get
+	get := m.get
+	plan := newErrorPlan(m.h, m.field, msg)
 	m.add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 		v := get(obj)
 		if v == nil || ok(len(*v)) {
 			return errs
 		}
-		return append(errs, msg.Error(ctx, h, field, len(*v)))
+		return append(errs, plan.build(ctx, h, len(*v)))
 	})
 }
 
@@ -68,12 +69,13 @@ func (m *MapFieldConfigurator[K, V]) MinLen(minLen int) *MapFieldConfigurator[K,
 func (m *MapFieldConfigurator[K, V]) Required() *MapFieldConfigurator[K, V] {
 	m.schema.add(KeywordRequired, true)
 	m.schema.add("minProperties", 1)
-	field, get, msg := m.field, m.get, M("map.required", mapRequiredLocaleKey)
+	get := m.get
+	plan := newErrorPlan(m.h, m.field, M("map.required", mapRequiredLocaleKey))
 	m.add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 		if v := get(obj); v != nil && len(*v) > 0 {
 			return errs
 		}
-		return append(errs, msg.Error(ctx, h, field, nil))
+		return append(errs, plan.build(ctx, h, nil))
 	})
 	return m
 }

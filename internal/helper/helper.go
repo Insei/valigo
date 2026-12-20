@@ -45,6 +45,17 @@ func (h *Helper) ErrorParams(ctx context.Context, field fmap.Field, value any, l
 	return shared.Error{Location: h.Location(field), Message: pt.TParams(ctx, localeKey, args, params), Value: value, Code: localeKey}
 }
 
+// ErrorParamsAt builds an error with a precomputed field location.
+func (h *Helper) ErrorParamsAt(ctx context.Context, value any, localeKey string, args []any, params map[string]any, location string) shared.Error {
+	message := ""
+	if pt, ok := h.Translator.(paramsTranslator); ok {
+		message = pt.TParams(ctx, localeKey, args, params)
+	} else {
+		message = h.Translator.T(ctx, localeKey, args...)
+	}
+	return shared.Error{Location: location, Message: message, Value: value, Code: localeKey}
+}
+
 // FieldLocation returns the location of the field in errors.
 func (h *Helper) FieldLocation(field fmap.Field) string {
 	return h.Location(field)

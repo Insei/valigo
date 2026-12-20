@@ -128,6 +128,33 @@ func (paramsPathHelper) ErrorParams(_ context.Context, field fmap.Field, value a
 	return Error{Location: field.GetStructPath(), Message: fmt.Sprint(key, params), Value: value}
 }
 
+type errorPlanTestHelper struct {
+	pathHelper
+	locationCalls int
+}
+
+func (h *errorPlanTestHelper) FieldLocation(field fmap.Field) string {
+	h.locationCalls++
+	return field.GetStructPath()
+}
+
+func (h *errorPlanTestHelper) ErrorParamsAt(_ context.Context, value any, key string, args []any, _ map[string]any, location string) Error {
+	return Error{Location: location, Message: format(key, args...), Value: value, Code: key}
+}
+
+func TestErrorPlan(t *testing.T) {
+	h := &errorPlanTestHelper{}
+	msg := M("string.max_len", "max %d", P("max", 3))
+	plan := newErrorPlan(h, sampleField(t, "Text"), msg)
+	want := Error{Location: "Text", Message: "max 3", Value: "abcd", Code: "string.max_len", Params: map[string]any{"max": 3}}
+	assert.Equal(t, want, plan.build(context.Background(), h, "abcd"))
+	assert.Equal(t, want, plan.build(context.Background(), h, "abcd"))
+	assert.Equal(t, 1, h.locationCalls, "location must be computed with the plan")
+
+	fallback := newErrorPlan(pathHelper{}, sampleField(t, "Text"), msg)
+	assert.Equal(t, want, fallback.build(context.Background(), pathHelper{}, "abcd"))
+}
+
 func TestMsgErrorParams(t *testing.T) {
 	err := M("string.max_len", "max", P("max", 3)).Error(context.Background(), paramsPathHelper{}, sampleField(t, "Text"), "abcd")
 	assert.Equal(t, Error{Location: "Text", Message: "maxmap[max:3]", Value: "abcd", Code: "string.max_len", Params: map[string]any{"max": 3}}, err)
