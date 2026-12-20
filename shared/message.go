@@ -73,8 +73,8 @@ type paramsHelper interface {
 	ErrorParams(ctx context.Context, field fmap.Field, value any, key string, args []any, params map[string]any) Error
 }
 
-type errorPlan struct {
-	build func(context.Context, any) Error
+type errorPlan[T any] struct {
+	build func(context.Context, *T) Error
 }
 
 type errorPlanHelper interface {
@@ -85,33 +85,69 @@ type errorPreparer interface {
 	PrepareMessage(msg Msg) *translator.PreparedMessage
 }
 
-func newErrorPlan(h Helper, field fmap.Field, msg Msg) errorPlan {
+type plainHelper interface {
+	PlainErrors() bool
+}
+
+type messageHelper interface {
+	MessageParams(ctx context.Context, key string, args []any, params map[string]any) string
+}
+
+func errorValue[T any](value *T) any {
+	if value == nil {
+		return nil
+	}
+	return *value
+}
+
+func newErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
+	if ph, ok := h.(plainHelper); ok && ph.PlainErrors() {
+		return newPlainErrorPlan[T](h, field, msg)
+	}
 	location := h.FieldLocation(field)
 	if preparer, ok := h.(errorPreparer); ok {
 		if prepared := preparer.PrepareMessage(msg); prepared != nil {
-			return errorPlan{build: func(ctx context.Context, value any) Error {
-				return Error{Location: location, Message: prepared.Resolve(ctx), Value: value, Code: msg.Code, Params: msg.Params}
+			return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+				return Error{Location: location, Message: prepared.Resolve(ctx), Value: errorValue(value), Code: msg.Code, Params: msg.Params}
 			}}
 		}
 	}
 	if ph, ok := h.(errorPlanHelper); ok {
-		return errorPlan{build: func(ctx context.Context, value any) Error {
-			err := ph.ErrorParamsAt(ctx, value, msg.Key, msg.Args, msg.Params, location)
+		return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+			err := ph.ErrorParamsAt(ctx, errorValue(value), msg.Key, msg.Args, msg.Params, location)
 			err.Code, err.Params = msg.Code, msg.Params
 			return err
 		}}
 	}
 	if ph, ok := h.(paramsHelper); ok {
-		return errorPlan{build: func(ctx context.Context, value any) Error {
-			err := ph.ErrorParams(ctx, field, value, msg.Key, msg.Args, msg.Params)
+		return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+			err := ph.ErrorParams(ctx, field, errorValue(value), msg.Key, msg.Args, msg.Params)
 			err.Location, err.Code, err.Params = location, msg.Code, msg.Params
 			return err
 		}}
 	}
-	return errorPlan{build: func(ctx context.Context, value any) Error {
-		err := h.ErrorT(ctx, field, value, msg.Key, msg.Args...)
+	return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+		err := h.ErrorT(ctx, field, errorValue(value), msg.Key, msg.Args...)
 		err.Location, err.Code, err.Params = location, msg.Code, msg.Params
 		return err
+	}}
+}
+
+func newPlainErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
+	if preparer, ok := h.(errorPreparer); ok {
+		if prepared := preparer.PrepareMessage(msg); prepared != nil {
+			return errorPlan[T]{build: func(ctx context.Context, _ *T) Error {
+				return Error{Message: prepared.Resolve(ctx)}
+			}}
+		}
+	}
+	if mh, ok := h.(messageHelper); ok {
+		return errorPlan[T]{build: func(ctx context.Context, _ *T) Error {
+			return Error{Message: mh.MessageParams(ctx, msg.Key, msg.Args, msg.Params)}
+		}}
+	}
+	return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+		return Error{Message: h.ErrorT(ctx, field, errorValue(value), msg.Key, msg.Args...).Message}
 	}}
 }
 

@@ -26,6 +26,18 @@ type Error struct {
 
 `Error()` returns `Message (Location: Value)`, or `Message` alone when both the location and the value are empty. `Error` has JSON field names of its own: `{"Message":"...","Location":"...","Value":...,"Code":"...","Params":{...}}`, `Code` and `Params` are omitted when empty. Convert it to your API format by the [transformer](#errors-transformer).
 
+## Plain errors
+
+`WithPlainErrors` removes the typed metadata from errors created by valigo helpers:
+
+```go
+v := valigo.New(valigo.WithPlainErrors())
+```
+
+`ValidateTyped` returns errors with only `Message`; location, value, code and params are not computed or stored. `Validate` converts them to compact message errors without retaining an intermediate typed slice. Plain mode can be combined with parallel validation and either error mode.
+
+Custom transformers receive the same plain errors. The `problem` and huma integrations need field metadata and therefore need the default typed mode. Custom code that directly constructs `shared.Error` controls the fields of those literals itself.
+
 ## Codes for clients
 
 The message is translated on the backend, see [Translations](translations.md). A client that translates the messages itself — a web or a mobile application with its own locales — uses `Code` and `Params` instead: the code is stable, the parameters are named.

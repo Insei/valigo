@@ -16,11 +16,16 @@ type Helper struct {
 	Translator translator.Translator
 	// Location returns the location of a field in the errors.
 	Location func(field fmap.Field) string
+	// Plain omits typed error metadata.
+	Plain bool
 }
 
 // ErrorT returns a shared.Error with the given location, message, and value.
 // The message is translated using the translator, the code of the error is the locale key.
 func (h *Helper) ErrorT(ctx context.Context, field fmap.Field, value any, localeKey string, args ...any) shared.Error {
+	if h.Plain {
+		return shared.Error{Message: h.Translator.T(ctx, localeKey, args...)}
+	}
 	location := h.Location(field)
 	msg := h.Translator.T(ctx, localeKey, args...)
 	return shared.Error{
@@ -38,6 +43,9 @@ type paramsTranslator interface {
 
 // ErrorParams is ErrorT with the named parameters of the message for the sources of the translator.
 func (h *Helper) ErrorParams(ctx context.Context, field fmap.Field, value any, localeKey string, args []any, params map[string]any) shared.Error {
+	if h.Plain {
+		return shared.Error{Message: h.MessageParams(ctx, localeKey, args, params)}
+	}
 	pt, ok := h.Translator.(paramsTranslator)
 	if !ok {
 		return h.ErrorT(ctx, field, value, localeKey, args...)
@@ -47,6 +55,9 @@ func (h *Helper) ErrorParams(ctx context.Context, field fmap.Field, value any, l
 
 // ErrorParamsAt builds an error with a precomputed field location.
 func (h *Helper) ErrorParamsAt(ctx context.Context, value any, localeKey string, args []any, params map[string]any, location string) shared.Error {
+	if h.Plain {
+		return shared.Error{Message: h.MessageParams(ctx, localeKey, args, params)}
+	}
 	message := ""
 	if pt, ok := h.Translator.(paramsTranslator); ok {
 		message = pt.TParams(ctx, localeKey, args, params)
@@ -62,6 +73,19 @@ func (h *Helper) PrepareMessage(msg shared.Msg) *translator.PreparedMessage {
 		return preparer.Prepare(msg.Key, msg.Args, msg.Params)
 	}
 	return nil
+}
+
+// PlainErrors reports whether typed error metadata is omitted.
+func (h *Helper) PlainErrors() bool {
+	return h.Plain
+}
+
+// MessageParams translates a message with named parameters.
+func (h *Helper) MessageParams(ctx context.Context, localeKey string, args []any, params map[string]any) string {
+	if pt, ok := h.Translator.(paramsTranslator); ok {
+		return pt.TParams(ctx, localeKey, args, params)
+	}
+	return h.Translator.T(ctx, localeKey, args...)
 }
 
 // FieldLocation returns the location of the field in errors.
