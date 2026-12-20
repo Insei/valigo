@@ -3,8 +3,10 @@
 [![Goreport](https://goreportcard.com/badge/github.com/insei/valigo)](https://goreportcard.com/report/github.com/insei/valigo)
 [![GoDoc](https://godoc.org/github.com/insei/valigo?status.svg)](https://godoc.org/github.com/insei/valigo)
 # valigo
-valigo is a struct validator for Go services that need compiler-checked rules, a zero-allocation success path and
-localized, machine-readable errors. Rules are written in Go next to the model and built once at startup.
+valigo is a performance-oriented struct validator for Go services that need compiler-checked rules, a zero-allocation success path and
+localized, machine-readable errors. Validation plans are written in Go next to the model and built once at startup.
+
+**[GoValidBench: best median ns/op in 51 of 55 workloads shared by all five Go libraries →](https://insei.github.io/valigo/latest/benchmarks/)**
 
 ```go
 b.Field(&u.Email).As(str.Of).Required().Email()
@@ -15,8 +17,9 @@ b.Field(&u.Name).As(num.Of)                       // doesn't compile: string doe
 # Why valigo?
 
 - **Compiler-checked rules.** Field pointers and generic conversions catch wrong fields and rule arguments at build time, instead of leaving tag mistakes to runtime.
-- **A fast success path.** Fields are read through precomputed accessors without reflection on every call: a valid object costs 0 B/op and 0 allocs/op.
-- **Errors ready for an API.** Every error has a translated message, location, value, stable `Code` and named `Params`; RFC 9457 problem details and JSON Schema/OpenAPI export are included.
+- **Predictable performance.** Accessors and execution plans are built once: a valid object costs 0 B/op and 0 allocs/op. Choose collect-all or first-failure, and opt into per-struct parallelism for heavy independent rules.
+- **Custom rules without registration.** Add `Custom` directly to a field or the whole struct, with typed values, request context and the same translated, coded errors as built-in rules. No interfaces or tag registration are needed.
+- **Errors ready for an API.** Every error has a translated message, location, value and stable `Code` by default. Select typed, plain or structured fields with `WithErrorFields`, including named `Params` when needed; RFC 9457 problem details and JSON Schema/OpenAPI export are included.
 - **Easy to adopt and extend.** Mix code rules with existing go-playground/validator tags, integrate with gin, echo or huma, and add rules for domain types without changing the core.
 
 # Performance
@@ -24,10 +27,10 @@ The same struct and rules, Intel Core i9-14900HX, Go 1.27.0, one CPU, the median
 
 | | valid object | invalid object, 6 errors |
 |---|---|---|
-| hand-written code | 288 ns, 0 allocs | 573 ns, without messages |
-| **valigo** | **380 ns, 0 allocs** | **2 124 ns, 14 allocs, translated messages** |
-| go-playground/validator | 1 791 ns, 16 allocs | 4 182 ns, 69 allocs, with `Error()` |
-| ozzo-validation | 2 917 ns, 38 allocs | 12 748 ns, 140 allocs, with `Error()` |
+| hand-written code | 295 ns, 0 allocs | 567 ns, without messages |
+| **valigo** | **382 ns, 0 allocs** | **1 334 ns, 11 allocs, translated messages** |
+| go-playground/validator | 1 794 ns, 16 allocs | 4 135 ns, 69 allocs, with `Error()` |
+| ozzo-validation | 2 891 ns, 38 allocs | 12 729 ns, 140 allocs, with `Error()` |
 
 Documentation: [insei.github.io/valigo](https://insei.github.io/valigo/) — get started, [why valigo](https://insei.github.io/valigo/latest/why-valigo/), the rules of every type, [performance](https://insei.github.io/valigo/latest/performance/).
 
@@ -62,11 +65,17 @@ valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
 		tag.Trim().Required().MaxLen(16)
 	})
 	b.Field(&u.EndsAt).As(timex.Of).AfterField(&u.StartsAt) // a rule on another field
+	b.Custom(func(ctx context.Context, h shared.StructCustomHelper, u *User) []shared.Error {
+		if u.Name == "admin" {
+			return []shared.Error{h.ErrorT(ctx, &u.Name, u.Name, "This name is reserved")}
+		}
+		return nil
+	})
 })
 
 errs := v.ValidateTyped(ctx, &User{Name: "  Ann  ", Email: "ann.example.com", Age: 16, Tags: []string{"go", " "}})
 // Should be email address (Email: ann.example.com)   code string.email
-// Only interval[18 - 120] is allowed (Age: 16)       code number.interval, params {"min": 18, "max": 120}
+// Only interval[18 - 120] is allowed (Age: 16)       code number.interval
 // Should be fulfilled (Tags[1]: )                    code string.required
 ```
 
@@ -92,7 +101,7 @@ and a conversion that doesn't fit the field doesn't compile:
 - **Tags of go-playground/validator**: `b.Tags("validate")` configures the rules of `validate:"required,max=64"` with the messages and the speed of valigo, a migration moves them to code one by one.
 
 # Errors and translations
-* Every error has the translated message, the location (`Tags[1]`, `address.city` with JSON paths), the value, a stable `Code` and named `Params`
+* Every error has the translated message, the location (`Tags[1]`, `address.city` with JSON paths), the value and a stable `Code` by default; named `Params` and other fields are selected with `WithErrorFields`, including plain and structured presets
 * Messages in English, German, Spanish, French and Russian with plural forms, the language of every request from the context, an `Accept-Language` middleware
 * Translations from a chain of sources: your catalogs of [go-i18n](https://github.com/nicksnyder/go-i18n) by `github.com/insei/valigo/integrations/goi18n`, the built-in YAML for the rest, or your own source
 * `problem`: the errors as `application/problem+json` of RFC 9457 with JSON pointers

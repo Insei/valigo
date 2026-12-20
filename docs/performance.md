@@ -20,24 +20,24 @@ A valid object:
 
 | Library | ns/op | B/op | allocs/op |
 |---|---|---|---|
-| hand-written code, the lower bound | 288 | 0 | 0 |
-| valigo | **380** | **0** | **0** |
-| zog | 1 673 | 6 | 2 |
-| go-playground/validator | 1 791 | 296 | 16 |
-| ozzo-validation | 2 917 | 2 008 | 38 |
-| gookit/validate | 6 868 | 4 560 | 65 |
+| hand-written code, the lower bound | 295 | 0 | 0 |
+| valigo | **382** | **0** | **0** |
+| zog | 1 704 | 6 | 2 |
+| go-playground/validator | 1 794 | 296 | 16 |
+| ozzo-validation | 2 891 | 2 008 | 38 |
+| gookit/validate | 6 862 | 4 560 | 65 |
 
 An invalid object with 6 errors:
 
 | Library | ns/op | B/op | allocs/op |
 |---|---|---|---|
-| hand-written code, errors without messages | 573 | 288 | 8 |
-| valigo, translated messages | **2 124** | **1 168** | **14** |
-| go-playground/validator, without messages | 2 650 | 1 688 | 45 |
-| go-playground/validator, with `Error()` of every error | 4 182 | 2 488 | 69 |
-| zog, issues with messages | 4 558 | 1 059 | 24 |
-| ozzo-validation, with `Error()` | 12 748 | 11 034 | 140 |
-| gookit/validate | 13 117 | 9 569 | 120 |
+| hand-written code, errors without messages | 567 | 288 | 8 |
+| valigo, translated messages | **1 334** | **624** | **11** |
+| go-playground/validator, without messages | 2 660 | 1 688 | 45 |
+| go-playground/validator, with `Error()` of every error | 4 135 | 2 488 | 69 |
+| zog, issues with messages | 4 570 | 1 059 | 24 |
+| ozzo-validation, with `Error()` | 12 729 | 11 034 | 140 |
+| gookit/validate | 13 079 | 9 569 | 120 |
 
 valigo is about 1.3 times slower than the same rules written by hand on a valid object, it pays for the closures of the rules; it doesn't allocate either. The fields are read by the offsets of fmap without reflect, following the pointers of nested structs. Code generators of validators produce code like the hand-written one, so they are expected to be about as fast as it.
 
