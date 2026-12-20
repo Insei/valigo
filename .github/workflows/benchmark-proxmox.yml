@@ -1,0 +1,58 @@
+name: Proxmox benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      valigo_version:
+        description: "Optional valigo version to measure from main before release, e.g. v0.2.3"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: proxmox-benchmarks
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Measure every version on the fixed runner
+    runs-on: valigo-proxmox-bench
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Run the complete benchmark suite
+        env:
+          VALIGO_VERSION: ${{ inputs.valigo_version }}
+        run: scripts/bench-site.sh --latest --refresh
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: proxmox-benchmarks-${{ github.run_id }}
+          path: |
+            docs/benchmarks
+            benchmarks/results
+          retention-days: 30
+      - name: Open a result update PR
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "No benchmark changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="chore/proxmox-benchmark-results-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git add docs/benchmarks benchmarks/results
+          git commit -m "chore: update benchmark results"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "chore: update benchmark results" \
+            --body "Automated full benchmark run on the fixed Proxmox runner. Workflow: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
