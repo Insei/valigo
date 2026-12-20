@@ -66,12 +66,12 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 
 // CheckMsg adds a rule that fails with msg when ok returns false. Absent values are skipped.
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
-	field := f.field
+	plan := newErrorPlan(f.h, f.field, msg)
 	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		if v == nil || ok(*v) {
 			return errs
 		}
-		return append(errs, msg.Error(ctx, h, field, *v))
+		return append(errs, plan.build(ctx, h, *v))
 	})
 	return f
 }
@@ -84,7 +84,7 @@ func (f *Field[T]) Required(ok func(v T) bool, localeKey string) *Field[T] {
 
 // RequiredMsg adds a rule that fails with msg when the value is absent or ok returns false.
 func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
-	field := f.field
+	plan := newErrorPlan(f.h, f.field, msg)
 	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		if v != nil && ok(*v) {
 			return errs
@@ -93,7 +93,7 @@ func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
 		if v != nil {
 			val = *v
 		}
-		return append(errs, msg.Error(ctx, h, field, val))
+		return append(errs, plan.build(ctx, h, val))
 	})
 	return f
 }
@@ -137,6 +137,8 @@ func (f *Field[T]) CheckWith[U any](other *U, ok func(v T, other U) bool, locale
 // and its "field" parameter.
 func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg Msg) *Field[T] {
 	field, otherField := f.field, f.fields(other)
+	msg = msg.with("field", f.h.FieldLocation(otherField))
+	plan := newErrorPlan(f.h, field, msg)
 	get := valueGetter[U](otherField)
 	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		if v == nil {
@@ -145,7 +147,7 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 		if o := get(obj); o == nil || ok(*v, *o) {
 			return errs
 		}
-		return append(errs, msg.with("field", h.FieldLocation(otherField)).Error(ctx, h, field, *v))
+		return append(errs, plan.build(ctx, h, *v))
 	})
 	return f
 }
