@@ -24,19 +24,30 @@ type Error struct {
 }
 ```
 
-`Error()` returns `Message (Location: Value)`, or `Message` alone when both the location and the value are empty. `Error` has JSON field names of its own: `{"Message":"...","Location":"...","Value":...,"Code":"...","Params":{...}}`, `Code` and `Params` are omitted when empty. Convert it to your API format by the [transformer](#errors-transformer).
+`Error()` returns `Message (Location: Value)`, `Message (Location)` when value is absent, or `Message` alone when both the location and the value are empty. `Error` has JSON field names of its own: `{"Message":"...","Location":"...","Value":...,"Code":"...","Params":{...}}`, `Code` and `Params` are omitted when empty. Convert it to your API format by the [transformer](#errors-transformer).
 
 ## Plain errors
 
-`WithPlainErrors` removes the typed metadata from errors created by valigo helpers:
+`PlainErrorFields` keeps the human-readable message and field location, while omitting the other typed metadata from errors created by valigo helpers:
 
 ```go
-v := valigo.New(valigo.WithPlainErrors())
+v := valigo.New(valigo.WithErrorFields(PlainErrorFields))
 ```
 
-`ValidateTyped` returns errors with only `Message`; location, value, code and params are not computed or stored. `Validate` converts them to compact message errors without retaining an intermediate typed slice. Plain mode can be combined with parallel validation and either error mode.
+`ValidateTyped` returns errors with `Message` and `Location`; value, code and params are not stored. `Error()` returns `message (Location)` without a value. `Validate` converts them to compact human-readable errors without retaining an intermediate typed slice. Plain mode can be combined with parallel validation and either error mode.
 
 Custom transformers receive the same plain errors. The `problem` and huma integrations need field metadata and therefore need the default typed mode. Custom code that directly constructs `shared.Error` controls the fields of those literals itself.
+
+The available presets are:
+
+| Preset | Fields |
+|---|---|
+| `TypedErrorFields` | message, location, value and code |
+| `PlainErrorFields` | message and location |
+| `StructuredErrorFields` | location, value, code and params, without translating the message |
+| `AllErrorFields` | every field |
+
+Params are omitted by the default typed preset and can be enabled explicitly. Arbitrary combinations are supported, for example `WithErrorFields(ErrorLocation | ErrorCode | ErrorParams)`. When `Message` is omitted, `Error()` uses `Code` as the technical fallback. `WithErrorFields` panics on unknown bits.
 
 ## Codes for clients
 
@@ -65,7 +76,7 @@ type Event struct {
 }
 
 func main() {
-	v := valigo.New()
+	v := valigo.New(valigo.WithErrorFields(valigo.StructuredErrorFields))
 	valigo.Configure[Event](v, func(b valigo.Configurator[Event], e *Event) {
 		b.Field(&e.Title).As(str.Of).MaxLen(5)
 		b.Field(&e.Seats).As(num.Of).AnyOfInterval(1, 100)

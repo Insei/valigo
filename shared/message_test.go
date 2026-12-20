@@ -139,10 +139,6 @@ func (h *errorPlanTestHelper) FieldLocation(field fmap.Field) string {
 	return field.GetStructPath()
 }
 
-func (h *errorPlanTestHelper) ErrorParamsAt(_ context.Context, value any, key string, args []any, _ map[string]any, location string) Error {
-	return Error{Location: location, Message: format(key, args...), Value: value, Code: key}
-}
-
 type preparedErrorHelper struct {
 	*errorPlanTestHelper
 	prepared *translator.PreparedMessage
@@ -186,10 +182,14 @@ func TestErrorPlan(t *testing.T) {
 type plainErrorTestHelper struct {
 	*errorPlanTestHelper
 	prepared *translator.PreparedMessage
+	fields   ErrorFields
 }
 
-func (h *plainErrorTestHelper) PlainErrors() bool {
-	return true
+func (h *plainErrorTestHelper) FieldSet() ErrorFields {
+	if h.fields != 0 {
+		return h.fields
+	}
+	return PlainErrorFields
 }
 
 func (h *plainErrorTestHelper) PrepareMessage(Msg) *translator.PreparedMessage {
@@ -204,8 +204,8 @@ type plainFallbackHelper struct {
 	pathHelper
 }
 
-func (plainFallbackHelper) PlainErrors() bool {
-	return true
+func (plainFallbackHelper) FieldSet() ErrorFields {
+	return PlainErrorFields
 }
 
 func TestPlainErrorPlan(t *testing.T) {
@@ -219,15 +219,24 @@ func TestPlainErrorPlan(t *testing.T) {
 		prepared:            tr.(translator.Preparer).Prepare(msg.Key, msg.Args, msg.Params),
 	}
 	plan := newErrorPlan[string](h, sampleField(t, "Text"), msg)
-	assert.Equal(t, Error{Message: "prepared 3"}, plan.build(context.Background(), ptr("abcd")))
-	assert.Zero(t, h.locationCalls, "plain errors must not compute locations")
+	assert.Equal(t, Error{Location: "Text", Message: "prepared 3"}, plan.build(context.Background(), ptr("abcd")))
+	assert.Equal(t, 1, h.locationCalls, "plain errors compute location once")
 
 	h.prepared = nil
 	plan = newErrorPlan[string](h, sampleField(t, "Text"), msg)
-	assert.Equal(t, Error{Message: "max 3"}, plan.build(context.Background(), ptr("abcd")))
+	assert.Equal(t, Error{Location: "Text", Message: "max 3"}, plan.build(context.Background(), ptr("abcd")))
 
 	fallback := newErrorPlan[string](plainFallbackHelper{}, sampleField(t, "Text"), msg)
-	assert.Equal(t, Error{Message: "max 3"}, fallback.build(context.Background(), ptr("abcd")))
+	assert.Equal(t, Error{Location: "Text", Message: "max 3"}, fallback.build(context.Background(), ptr("abcd")))
+}
+
+func TestStructuredErrorPlan(t *testing.T) {
+	h := &plainErrorTestHelper{errorPlanTestHelper: &errorPlanTestHelper{}, fields: StructuredErrorFields}
+	msg := M("string.max_len", "max %d", P("max", 3))
+	plan := newErrorPlan[string](h, sampleField(t, "Text"), msg)
+	assert.Equal(t, Error{
+		Location: "Text", Value: "abcd", Code: "string.max_len", Params: map[string]any{"max": 3},
+	}, plan.build(context.Background(), ptr("abcd")))
 }
 
 func TestMsgErrorParams(t *testing.T) {

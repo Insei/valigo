@@ -32,13 +32,30 @@ func WithErrorMode(mode ErrorMode) Option {
 	})
 }
 
-// WithPlainErrors returns an Option that omits typed metadata from errors created by valigo helpers.
-// Validate returns compact message errors; ValidateTyped returns errors with only Message for those helpers.
-// Custom transformers receive the same plain errors. Custom Error literals control their own fields.
-// Integrations that need field metadata, such as problem details and huma, need the default typed mode.
-func WithPlainErrors() Option {
+// ErrorFields selects the fields populated in validation errors.
+type ErrorFields = shared.ErrorFields
+
+const (
+	ErrorMessage          = shared.ErrorMessage
+	ErrorLocation         = shared.ErrorLocation
+	ErrorValue            = shared.ErrorValue
+	ErrorCode             = shared.ErrorCode
+	ErrorParams           = shared.ErrorParams
+	TypedErrorFields      = shared.TypedErrorFields
+	PlainErrorFields      = shared.PlainErrorFields
+	StructuredErrorFields = shared.StructuredErrorFields
+	AllErrorFields        = shared.AllErrorFields
+)
+
+// WithErrorFields returns an Option that selects the populated error fields.
+// The default is TypedErrorFields. PlainErrorFields and StructuredErrorFields are common presets.
+// It panics when fields contain unknown bits.
+func WithErrorFields(fields ErrorFields) Option {
 	return optionFunc(func(v *Validator) {
-		v.helper.Plain = true
+		if fields & ^AllErrorFields != 0 {
+			panic("valigo: unknown error fields")
+		}
+		v.helper.Fields = fields
 	})
 }
 

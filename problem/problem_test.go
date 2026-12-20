@@ -56,7 +56,7 @@ func TestTransformerAndWrite(t *testing.T) {
 		"status": 422,
 		"errors": [
 			{"detail": "Should be email address", "pointer": "#/email", "location": "email", "code": "string.email"},
-			{"detail": "Cannot be longer than 3 characters", "pointer": "#/address/city", "location": "address.city", "code": "string.max_len", "params": {"max": 3}},
+			{"detail": "Cannot be longer than 3 characters", "pointer": "#/address/city", "location": "address.city", "code": "string.max_len"},
 			{"detail": "Should contain only letters and digits", "pointer": "#/tags/1", "location": "tags[1]", "code": "string.alphanumeric"}
 		]
 	}`, rec.Body.String())

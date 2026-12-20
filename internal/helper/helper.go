@@ -14,26 +14,28 @@ import (
 type Helper struct {
 	// Translator translates the messages.
 	Translator translator.Translator
-	// Location returns the location of a field in the errors.
+	// Location returns the location of a field in errors.
 	Location func(field fmap.Field) string
-	// Plain omits typed error metadata.
-	Plain bool
+	// Fields selects the populated error fields.
+	Fields shared.ErrorFields
 }
 
-// ErrorT returns a shared.Error with the given location, message, and value.
-// The message is translated using the translator, the code of the error is the locale key.
+// ErrorT returns a shared.Error with the selected fields.
 func (h *Helper) ErrorT(ctx context.Context, field fmap.Field, value any, localeKey string, args ...any) shared.Error {
-	if h.Plain {
-		return shared.Error{Message: h.Translator.T(ctx, localeKey, args...)}
+	var err shared.Error
+	if h.Fields&shared.ErrorMessage != 0 {
+		err.Message = h.Translator.T(ctx, localeKey, args...)
 	}
-	location := h.Location(field)
-	msg := h.Translator.T(ctx, localeKey, args...)
-	return shared.Error{
-		Location: location,
-		Message:  msg,
-		Value:    value,
-		Code:     localeKey,
+	if h.Fields&shared.ErrorLocation != 0 {
+		err.Location = h.Location(field)
 	}
+	if h.Fields&shared.ErrorValue != 0 {
+		err.Value = value
+	}
+	if h.Fields&shared.ErrorCode != 0 {
+		err.Code = localeKey
+	}
+	return err
 }
 
 // paramsTranslator is a translator that passes the named parameters to its sources, the translator of valigo is.
@@ -43,28 +45,23 @@ type paramsTranslator interface {
 
 // ErrorParams is ErrorT with the named parameters of the message for the sources of the translator.
 func (h *Helper) ErrorParams(ctx context.Context, field fmap.Field, value any, localeKey string, args []any, params map[string]any) shared.Error {
-	if h.Plain {
-		return shared.Error{Message: h.MessageParams(ctx, localeKey, args, params)}
+	var err shared.Error
+	if h.Fields&shared.ErrorMessage != 0 {
+		err.Message = h.MessageParams(ctx, localeKey, args, params)
 	}
-	pt, ok := h.Translator.(paramsTranslator)
-	if !ok {
-		return h.ErrorT(ctx, field, value, localeKey, args...)
+	if h.Fields&shared.ErrorLocation != 0 {
+		err.Location = h.Location(field)
 	}
-	return shared.Error{Location: h.Location(field), Message: pt.TParams(ctx, localeKey, args, params), Value: value, Code: localeKey}
-}
-
-// ErrorParamsAt builds an error with a precomputed field location.
-func (h *Helper) ErrorParamsAt(ctx context.Context, value any, localeKey string, args []any, params map[string]any, location string) shared.Error {
-	if h.Plain {
-		return shared.Error{Message: h.MessageParams(ctx, localeKey, args, params)}
+	if h.Fields&shared.ErrorValue != 0 {
+		err.Value = value
 	}
-	message := ""
-	if pt, ok := h.Translator.(paramsTranslator); ok {
-		message = pt.TParams(ctx, localeKey, args, params)
-	} else {
-		message = h.Translator.T(ctx, localeKey, args...)
+	if h.Fields&shared.ErrorCode != 0 {
+		err.Code = localeKey
 	}
-	return shared.Error{Location: location, Message: message, Value: value, Code: localeKey}
+	if h.Fields&shared.ErrorParams != 0 {
+		err.Params = params
+	}
+	return err
 }
 
 // PrepareMessage prepares an immutable message when the translator supports it.
@@ -75,9 +72,9 @@ func (h *Helper) PrepareMessage(msg shared.Msg) *translator.PreparedMessage {
 	return nil
 }
 
-// PlainErrors reports whether typed error metadata is omitted.
-func (h *Helper) PlainErrors() bool {
-	return h.Plain
+// FieldSet returns the selected error fields.
+func (h *Helper) FieldSet() shared.ErrorFields {
+	return h.Fields
 }
 
 // MessageParams translates a message with named parameters.
@@ -97,6 +94,7 @@ func (h *Helper) FieldLocation(field fmap.Field) string {
 func New() *Helper {
 	return &Helper{
 		Translator: translator.New(),
+		Fields:     shared.TypedErrorFields,
 		Location: func(field fmap.Field) string {
 			return field.GetStructPath()
 		},

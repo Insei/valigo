@@ -5,6 +5,24 @@ import (
 	"strings"
 )
 
+// ErrorFields selects the fields populated in validation errors.
+type ErrorFields uint8
+
+const (
+	ErrorMessage ErrorFields = 1 << iota
+	ErrorLocation
+	ErrorValue
+	ErrorCode
+	ErrorParams
+)
+
+const (
+	TypedErrorFields      = ErrorMessage | ErrorLocation | ErrorValue | ErrorCode
+	PlainErrorFields      = ErrorMessage | ErrorLocation
+	StructuredErrorFields = ErrorLocation | ErrorValue | ErrorCode | ErrorParams
+	AllErrorFields        = TypedErrorFields | ErrorParams
+)
+
 // Error define a custom error struct.
 type Error struct {
 	// A human-readable error message.
@@ -21,10 +39,17 @@ type Error struct {
 
 // Error implements the error interface by defining an Error() method.
 func (e Error) Error() string {
-	if e.Location == "" && e.Value == nil {
-		return e.Message
+	message := e.Message
+	if message == "" {
+		message = e.Code
 	}
-	return fmt.Sprintf("%s (%s: %v)", e.Message, e.Location, e.Value)
+	if e.Location == "" && e.Value == nil {
+		return message
+	}
+	if e.Value == nil {
+		return fmt.Sprintf("%s (%s)", message, e.Location)
+	}
+	return fmt.Sprintf("%s (%s: %v)", message, e.Location, e.Value)
 }
 
 // Errors is the errors of a validation as one error, e.g. for the validator interfaces of the frameworks.

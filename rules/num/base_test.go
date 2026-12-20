@@ -116,7 +116,7 @@ func TestErrorValueAndLocation(t *testing.T) {
 		c.Field(&m.IntPtr).As(num.Ptr).Required()
 	}, &numbers{Score: 11})
 	assert.Equal(t, []shared.Error{
-		{Location: "Score", Message: "Cannot be greater than 10", Value: score(11), Code: "number.max", Params: map[string]any{"max": score(10)}},
+		{Location: "Score", Message: "Cannot be greater than 10", Value: score(11), Code: "number.max"},
 		{Location: "IntPtr", Message: "Should be fulfilled", Code: "number.required"},
 	}, errs)
 }

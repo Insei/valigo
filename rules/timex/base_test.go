@@ -103,7 +103,7 @@ func TestErrorValue(t *testing.T) {
 	v := valigo.New()
 	valigo.Configure[event](v, func(c valigo.Configurator[event], m *event) { c.Field(&m.At).As(timex.Of).After(day2) })
 	errs := v.ValidateTyped(context.Background(), &event{At: day1})
-	assert.Equal(t, []shared.Error{{Location: "At", Message: "Should be after 2026-01-02T00:00:00Z", Value: day1, Code: "time.after", Params: map[string]any{"time": "2026-01-02T00:00:00Z"}}}, errs)
+	assert.Equal(t, []shared.Error{{Location: "At", Message: "Should be after 2026-01-02T00:00:00Z", Value: day1, Code: "time.after"}}, errs)
 }
 
 func TestZeroAllocationsOnValid(t *testing.T) {

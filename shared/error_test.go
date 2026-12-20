@@ -61,6 +61,13 @@ func TestError(t *testing.T) {
 	}
 }
 
+func TestErrorWithoutValue(t *testing.T) {
+	err := Error{Message: "invalid", Location: "Name"}
+	if got := err.Error(); got != "invalid (Name)" {
+		t.Errorf("Error() = %q, want invalid (Name)", got)
+	}
+}
+
 func TestErrors(t *testing.T) {
 	errs := Errors{{Message: "a", Location: "x", Value: 1}, {Message: "b"}}
 	if got := errs.Error(); got != "a (x: 1); b" {
