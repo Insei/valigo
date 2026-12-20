@@ -64,14 +64,19 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 	return f.CheckMsg(ok, key(localeKey, args))
 }
 
+//go:noinline
+func checkFailure[T any](ctx context.Context, plan errorPlan[T], v *T, errs []Error) []Error {
+	return append(errs, plan.build(ctx, v))
+}
+
 // CheckMsg adds a rule that fails with msg when ok returns false. Absent values are skipped.
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(func(ctx context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
 		if v == nil || ok(*v) {
 			return errs
 		}
-		return append(errs, plan.build(ctx, v))
+		return checkFailure(ctx, plan, v, errs)
 	})
 	return f
 }
