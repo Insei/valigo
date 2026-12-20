@@ -1807,10 +1807,10 @@
 <p>The <code>AEZA benchmarks</code> workflow runs the complete GoValidBench suite on a fresh dedicated VM and opens a pull request with the generated page and versioned results. Every run remeasures every configured version; old versions remain in <code>benchmarks/results</code>.</p>
 <h2 id="triggers">Triggers<a class="headerlink" href="#triggers" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Actions → AEZA benchmarks → Run workflow</strong> for a manual full run.</li>
-<li>Publishing a valigo release triggers the same workflow automatically.</li>
+<li><strong>Actions → AEZA benchmarks → Run workflow</strong> starts a manual full run.</li>
+<li>The optional <code>valigo_version</code> input adds a prerelease measurement of valigo from <code>main</code>, stored under that exact version. Set it to the next tag, review and merge the result PR, then create that tag. Existing versions remain unchanged.</li>
 </ul>
-<p>Only the trusted <code>main</code> branch is checked out for benchmarking. Pull requests do not start VMs.</p>
+<p>Only the trusted <code>main</code> branch is checked out for benchmarking. Pull requests do not start VMs. Releases do not trigger another measurement, so a reviewed prerelease result is not overwritten by a second run.</p>
 <h2 id="github-configuration">GitHub configuration<a class="headerlink" href="#github-configuration" title="Permanent link">&para;</a></h2>
 <p>Add two repository secrets:</p>
 <ul>
@@ -1826,7 +1826,7 @@
 <h2 id="lifecycle">Lifecycle<a class="headerlink" href="#lifecycle" title="Permanent link">&para;</a></h2>
 <ol>
 <li><code>provision</code> checks the provisioner tests, creates an hourly VM with auto-renewal disabled and registers a one-job runner.</li>
-<li><code>benchmark</code> installs nothing on a shared machine: it runs on the fresh VM, executes <code>scripts/bench-site.sh --latest --refresh</code>, uploads artifacts and opens a result PR.</li>
+<li><code>benchmark</code> installs nothing on a shared machine: it runs on the fresh VM, executes <code>scripts/bench-site.sh --latest --refresh</code>, optionally measures <code>valigo_version</code> from the valigo checkout, uploads artifacts and opens a result PR.</li>
 <li><code>cleanup</code> runs with <code>always()</code>, deregisters the runner and deletes the VM and temporary SSH key.</li>
 </ol>
 <p>The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.</p>
