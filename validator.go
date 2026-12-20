@@ -20,11 +20,12 @@ import (
 
 // Validator holds validation rules of the configured types.
 type Validator struct {
-	validators     map[reflect.Type]shared.ValidationFn
-	constraints    map[reflect.Type][]shared.Constraint
-	helper         *helper.Helper
-	errorMode      ErrorMode
-	transformError func(errs []shared.Error) []error
+	validators      map[reflect.Type]shared.ValidationFn
+	constraints     map[reflect.Type][]shared.Constraint
+	helper          *helper.Helper
+	errorMode       ErrorMode
+	customTransform bool
+	transformError  func(errs []shared.Error) []error
 }
 
 // ValidateTyped validates obj using the pipeline configured for its type.
@@ -33,29 +34,57 @@ type Validator struct {
 // behind pointers and slice elements are shared with the caller and can be modified.
 // It returns nil if there are no errors, no rules for the obj type or obj is a nil pointer.
 func (v *Validator) ValidateTyped(ctx context.Context, obj any) []shared.Error {
+	errs, buf := v.validate(ctx, obj)
+	result := slices.Clone(errs)
+	releaseErrorBuffer(errs, buf)
+	return result
+}
+
+func (v *Validator) validate(ctx context.Context, obj any) ([]shared.Error, *[]shared.Error) {
 	validate, ok := v.validators[reflect.TypeOf(obj)]
 	if !ok {
 		validate, obj = v.byValue(obj)
 	} else if dataPtr(obj) == nil {
-		return nil
+		return nil, nil
 	}
 	if validate == nil {
-		return nil
+		return nil, nil
 	}
 	buf := errBuffers.Get().(*[]shared.Error)
 	errs := validate(ctx, v.helper, obj, (*buf)[:0])
-	var result []shared.Error
-	if len(errs) > 0 {
-		result = slices.Clone(errs)
+	if len(errs) == 0 {
+		*buf = errs[:0]
+		errBuffers.Put(buf)
+		return nil, nil
+	}
+	return errs, buf
+}
+
+func releaseErrorBuffer(errs []shared.Error, buf *[]shared.Error) {
+	if buf == nil {
+		return
 	}
 	clear(errs)
 	*buf = errs[:0]
 	errBuffers.Put(buf)
-	return result
 }
 
 // errBuffers reuses the buffers the rules append the errors to, so a validation allocates only the returned errors.
 var errBuffers = sync.Pool{New: func() any { return new([]shared.Error) }}
+
+type plainError string
+
+func (e plainError) Error() string {
+	return string(e)
+}
+
+func transformPlainErrors(errs []shared.Error) []error {
+	result := make([]error, len(errs))
+	for i, err := range errs {
+		result[i] = plainError(err.Message)
+	}
+	return result
+}
 
 func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
 	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
@@ -191,11 +220,13 @@ func (v *Validator) byValue(obj any) (shared.ValidationFn, any) {
 // Validate is similar to ValidateTyped, but returns errors transformed by the errors transformer.
 // It returns nil if there are no errors.
 func (v *Validator) Validate(ctx context.Context, obj any) []error {
-	errsTyped := v.ValidateTyped(ctx, obj)
-	if len(errsTyped) == 0 {
+	errs, buf := v.validate(ctx, obj)
+	if len(errs) == 0 {
 		return nil
 	}
-	return v.transformError(errsTyped)
+	result := v.transformError(errs)
+	releaseErrorBuffer(errs, buf)
+	return result
 }
 
 // dataPtr returns the data pointer of the interface value, i.e. the pointer itself for pointer values.
@@ -237,6 +268,9 @@ func New(opts ...Option) *Validator {
 	}
 	for _, opt := range opts {
 		opt.apply(v)
+	}
+	if v.helper.PlainErrors() && !v.customTransform {
+		v.transformError = transformPlainErrors
 	}
 	return v
 }

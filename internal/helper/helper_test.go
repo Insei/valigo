@@ -66,6 +66,35 @@ func TestPrepareMessage(t *testing.T) {
 	}
 }
 
+func TestHelperPlainErrors(t *testing.T) {
+	h := New()
+	if h.PlainErrors() {
+		t.Error("the default helper must be typed")
+	}
+	h.Plain = true
+	if !h.PlainErrors() {
+		t.Error("Plain must enable plain errors")
+	}
+	strg, _ := fmap.GetFrom(admin{})
+	field := strg.MustFind("Name")
+	key := "validation:string:Cannot be longer than %d characters"
+	args := []any{3}
+	params := map[string]any{"max": 3}
+	for name, err := range map[string]shared.Error{
+		"ErrorT":        h.ErrorT(context.Background(), field, "v", key, args...),
+		"ErrorParams":   h.ErrorParams(context.Background(), field, "v", key, args, params),
+		"ErrorParamsAt": h.ErrorParamsAt(context.Background(), "v", key, args, params, "custom.Name"),
+	} {
+		if err.Message != "Cannot be longer than 3 characters" || err.Location != "" || err.Value != nil || err.Code != "" {
+			t.Errorf("%s returned metadata: %+v", name, err)
+		}
+	}
+	h.Translator = plainTranslator{}
+	if got := h.MessageParams(context.Background(), "key", nil, nil); got != "plain key" {
+		t.Errorf("MessageParams = %q", got)
+	}
+}
+
 // plainTranslator is a translator without the named parameters.
 type plainTranslator struct{}
 

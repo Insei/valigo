@@ -1,6 +1,8 @@
 package valigo
 
 import (
+	"slices"
+
 	"github.com/insei/fmap/v3"
 
 	"github.com/insei/valigo/shared"
@@ -27,6 +29,16 @@ func WithErrorMode(mode ErrorMode) Option {
 			panic("valigo: unknown error mode")
 		}
 		v.errorMode = mode
+	})
+}
+
+// WithPlainErrors returns an Option that omits typed metadata from errors created by valigo helpers.
+// Validate returns compact message errors; ValidateTyped returns errors with only Message for those helpers.
+// Custom transformers receive the same plain errors. Custom Error literals control their own fields.
+// Integrations that need field metadata, such as problem details and huma, need the default typed mode.
+func WithPlainErrors() Option {
+	return optionFunc(func(v *Validator) {
+		v.helper.Plain = true
 	})
 }
 
@@ -69,7 +81,10 @@ func WithFieldLocationNamingFn(fn func(field fmap.Field) string) Option {
 func WithErrorsTransformer(fn func(errs []shared.Error) []error) Option {
 	return optionFunc(func(v *Validator) {
 		if fn != nil {
-			v.transformError = fn
+			v.customTransform = true
+			v.transformError = func(errs []shared.Error) []error {
+				return fn(slices.Clone(errs))
+			}
 		}
 	})
 }
