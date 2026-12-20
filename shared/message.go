@@ -109,6 +109,74 @@ func newErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
 	if fh, ok := h.(fieldSetHelper); ok {
 		fields = fh.FieldSet()
 	}
+	switch fields {
+	case TypedErrorFields:
+		return newTypedErrorPlan[T](h, field, msg)
+	case PlainErrorFields:
+		return newPlainErrorPlan[T](h, field, msg)
+	case StructuredErrorFields:
+		return newStructuredErrorPlan[T](h, field, msg)
+	default:
+		return newCustomErrorPlan[T](h, field, msg, fields)
+	}
+}
+
+func newTypedErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
+	location := h.FieldLocation(field)
+	if preparer, ok := h.(errorPreparer); ok {
+		if prepared := preparer.PrepareMessage(msg); prepared != nil {
+			return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+				return Error{Location: location, Message: prepared.Resolve(ctx), Value: errorValue(value), Code: msg.Code}
+			}}
+		}
+	}
+	if mh, ok := h.(messageHelper); ok {
+		return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+			return Error{Location: location, Message: mh.MessageParams(ctx, msg.Key, msg.Args, msg.Params), Value: errorValue(value), Code: msg.Code}
+		}}
+	}
+	if ph, ok := h.(paramsHelper); ok {
+		return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+			err := ph.ErrorParams(ctx, field, errorValue(value), msg.Key, msg.Args, msg.Params)
+			err.Location, err.Code, err.Params = location, msg.Code, nil
+			return err
+		}}
+	}
+	return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+		err := h.ErrorT(ctx, field, errorValue(value), msg.Key, msg.Args...)
+		err.Location, err.Code, err.Params = location, msg.Code, nil
+		return err
+	}}
+}
+
+func newPlainErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
+	location := h.FieldLocation(field)
+	if preparer, ok := h.(errorPreparer); ok {
+		if prepared := preparer.PrepareMessage(msg); prepared != nil {
+			return errorPlan[T]{build: func(ctx context.Context, _ *T) Error {
+				return Error{Location: location, Message: prepared.Resolve(ctx)}
+			}}
+		}
+	}
+	if mh, ok := h.(messageHelper); ok {
+		return errorPlan[T]{build: func(ctx context.Context, _ *T) Error {
+			return Error{Location: location, Message: mh.MessageParams(ctx, msg.Key, msg.Args, msg.Params)}
+		}}
+	}
+	return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
+		err := h.ErrorT(ctx, field, errorValue(value), msg.Key, msg.Args...)
+		return Error{Location: err.Location, Message: err.Message}
+	}}
+}
+
+func newStructuredErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
+	location := h.FieldLocation(field)
+	return errorPlan[T]{build: func(_ context.Context, value *T) Error {
+		return Error{Location: location, Value: errorValue(value), Code: msg.Code, Params: msg.Params}
+	}}
+}
+
+func newCustomErrorPlan[T any](h Helper, field fmap.Field, msg Msg, fields ErrorFields) errorPlan[T] {
 	location := ""
 	if fields&ErrorLocation != 0 {
 		location = h.FieldLocation(field)

@@ -239,6 +239,71 @@ func TestStructuredErrorPlan(t *testing.T) {
 	}, plan.build(context.Background(), ptr("abcd")))
 }
 
+type typedFieldSetHelper struct {
+	pathHelper
+}
+
+func (typedFieldSetHelper) FieldSet() ErrorFields {
+	return TypedErrorFields
+}
+
+func TestTypedErrorPlan(t *testing.T) {
+	storage := translator.NewInMemStorage(translator.WithInMemData(map[string]map[string]string{
+		"en": {"max %d": "prepared %d"},
+	}))
+	tr := translator.New(translator.WithStorage(storage))
+	msg := M("string.max_len", "max %d", P("max", 3))
+	h := &plainErrorTestHelper{
+		errorPlanTestHelper: &errorPlanTestHelper{},
+		fields:              TypedErrorFields,
+		prepared:            tr.(translator.Preparer).Prepare(msg.Key, msg.Args, msg.Params),
+	}
+	want := Error{Location: "Text", Message: "prepared 3", Value: "abcd", Code: "string.max_len"}
+	assert.Equal(t, want, newTypedErrorPlan[string](h, sampleField(t, "Text"), msg).build(context.Background(), ptr("abcd")))
+
+	h.prepared = nil
+	want.Message = "max 3"
+	assert.Equal(t, want, newTypedErrorPlan[string](h, sampleField(t, "Text"), msg).build(context.Background(), ptr("abcd")))
+
+	withParams := newTypedErrorPlan[string](paramsPathHelper{}, sampleField(t, "Text"), msg)
+	want.Message = "max %dmap[max:3]"
+	assert.Equal(t, want, withParams.build(context.Background(), ptr("abcd")))
+
+	fallback := newErrorPlan[string](typedFieldSetHelper{}, sampleField(t, "Text"), msg)
+	want.Message = "max 3"
+	assert.Equal(t, want, fallback.build(context.Background(), ptr("abcd")))
+}
+
+func TestCustomErrorPlan(t *testing.T) {
+	storage := translator.NewInMemStorage(translator.WithInMemData(map[string]map[string]string{
+		"en": {"max %d": "prepared %d"},
+	}))
+	tr := translator.New(translator.WithStorage(storage))
+	msg := M("string.max_len", "max %d", P("max", 3))
+	h := &plainErrorTestHelper{
+		errorPlanTestHelper: &errorPlanTestHelper{},
+		prepared:            tr.(translator.Preparer).Prepare(msg.Key, msg.Args, msg.Params),
+	}
+	fields := ErrorMessage | ErrorLocation | ErrorCode | ErrorParams
+	want := Error{Location: "Text", Message: "prepared 3", Code: "string.max_len", Params: map[string]any{"max": 3}}
+	assert.Equal(t, want, newCustomErrorPlan[string](h, sampleField(t, "Text"), msg, fields).build(context.Background(), ptr("abcd")))
+
+	h.prepared = nil
+	want.Message = "max 3"
+	assert.Equal(t, want, newCustomErrorPlan[string](h, sampleField(t, "Text"), msg, fields).build(context.Background(), ptr("abcd")))
+
+	withParams := newCustomErrorPlan[string](paramsPathHelper{}, sampleField(t, "Text"), msg, fields)
+	want.Message = "max %dmap[max:3]"
+	assert.Equal(t, want, withParams.build(context.Background(), ptr("abcd")))
+
+	fallback := newCustomErrorPlan[string](pathHelper{}, sampleField(t, "Text"), msg, fields)
+	want.Message = "max 3"
+	assert.Equal(t, want, fallback.build(context.Background(), ptr("abcd")))
+
+	withoutMessage := newCustomErrorPlan[string](pathHelper{}, sampleField(t, "Text"), msg, ErrorLocation|ErrorCode)
+	assert.Equal(t, Error{Location: "Text", Code: "string.max_len"}, withoutMessage.build(context.Background(), ptr("abcd")))
+}
+
 func TestMsgErrorParams(t *testing.T) {
 	err := M("string.max_len", "max", P("max", 3)).Error(context.Background(), paramsPathHelper{}, sampleField(t, "Text"), "abcd")
 	assert.Equal(t, Error{Location: "Text", Message: "maxmap[max:3]", Value: "abcd", Code: "string.max_len", Params: map[string]any{"max": 3}}, err)
