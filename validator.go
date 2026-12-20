@@ -90,6 +90,12 @@ func transformPlainErrors(errs []shared.Error) []error {
 }
 
 func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
+	if len(validators) == 2 {
+		first, second := validators[0], validators[1]
+		return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
+			return second(ctx, h, obj, first(ctx, h, obj, errs))
+		}
+	}
 	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
 		for _, validator := range validators {
 			errs = validator(ctx, h, obj, errs)
@@ -297,6 +303,10 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	parallel := false
 	b := &builder[T]{v: v, obj: model, fields: fields, rules: &rules, parallel: &parallel}
 	fn(Configurator[T]{b: b}, model)
+	if len(rules) == 1 {
+		v.validators[t] = rules[0]
+		return
+	}
 	pipeline := sequentialPipeline
 	switch {
 	case parallel && v.errorMode == StopAfterFirstFailure:
