@@ -23,7 +23,7 @@ The configurator knows nothing about strings, numbers or uuids: they are convers
 
 ### Validation of valid objects doesn't allocate
 
-The rules are built once by `Configure`. `Validate` reads the fields through precomputed accessors and calls the rules of every field, allocations happen only to build errors. A struct with string, number, uuid and slice rules, conditions and a struct level custom rule is validated with 0 allocations — the tests check it. On the same rules a valid object is validated about 4.7 times faster than by go-playground/validator and 1.3 times slower than by the same rules written by hand, an invalid one with translated messages — about 2 times faster than go-playground/validator builds its messages, see [Performance](https://insei.github.io/valigo/0.2/performance/index.md).
+The rules are built once by `Configure`. `Validate` reads the fields through precomputed accessors and calls the rules of every field, allocations happen only to build errors. A struct with string, number, uuid and slice rules, conditions and a struct level custom rule is validated with 0 allocations — the tests check it. On the same rules a valid object is validated about 4.7 times faster than by go-playground/validator and 1.3 times slower than by the same rules written by hand, an invalid one with translated messages — about 3.1 times faster than go-playground/validator builds its messages, see [Performance](https://insei.github.io/valigo/0.2/performance/index.md).
 
 ### Absent values are handled, not panicked on
 
@@ -49,7 +49,7 @@ See [Conditions](https://insei.github.io/valigo/0.2/features/conditions/index.md
 
 ### Messages in the language of the user, or codes for the client
 
-One validator serves all languages: the language of every request comes from the context, `NewAcceptLanguageMiddleware` puts the languages of the `Accept-Language` header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable `Code` and named `Params` of every error instead. See [Translations](https://insei.github.io/valigo/0.2/features/translations/index.md) and [Codes for clients](https://insei.github.io/valigo/0.2/features/errors/#codes-for-clients).
+One validator serves all languages: the language of every request comes from the context, `NewAcceptLanguageMiddleware` puts the languages of the `Accept-Language` header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable `Code` and can enable named `Params` through `WithErrorFields`. See [Translations](https://insei.github.io/valigo/0.2/features/translations/index.md) and [Codes for clients](https://insei.github.io/valigo/0.2/features/errors/#codes-for-clients).
 
 How the libraries compare, by their documentation:
 
@@ -59,7 +59,7 @@ How the libraries compare, by their documentation:
 | Language of a request       | from the context, one validator for all languages                     | a translator of `universal-translator` is picked and passed to `Translate` for every request | the messages are global                       |
 | Setup                       | none, `valigo.New()`                                                  | a translator per language and the registration of the translations of every tag              | replacing the message templates of the errors |
 | Plural forms                | CLDR categories in the locale files                                   | cardinal rules of `universal-translator`                                                     | —                                             |
-| Codes for clients           | `Code` and named `Params` of every error                              | the tag and one string parameter of a field error                                            | the code and the parameters of an error       |
+| Codes for clients           | `Code` by default, named `Params` when selected                       | the tag and one string parameter of a field error                                            | the code and the parameters of an error       |
 | Messages of own rules       | the message is its locale key, translated when a translation is added | a translation is registered for every tag                                                    | the message of the error                      |
 
 ### Slices, maps and other fields

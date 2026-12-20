@@ -76,7 +76,7 @@ Output:
 ```text
 Should be fulfilled (Tags[1]: )
 Cannot be longer than 10 characters (Tags[2]: validation-library)
-Should be fulfilled (Editors[1]: <nil>)
+Should be fulfilled (Editors[1])
 Should be positive (Quantities[1]: 0)
 ```
 

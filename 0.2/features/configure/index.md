@@ -14,6 +14,28 @@ v := valigo.New(
 
 All options are optional, a `nil` argument keeps the default.
 
+By default, validation is sequential and `CollectErrors` runs every configured function in configuration order. The execution pipeline is selected once during `Configure`, without mode checks during validation. To stop after the first validation function that returns errors, use:
+
+```go
+v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
+```
+
+The stop applies between the configured validation functions. Every error returned by the first failed function is kept: a field, collection, `Or` or `Custom` can return several errors. Rules and conditions within that function execute normally. A false `When` condition only skips its function and doesn't stop the remaining fields.
+
+`Parallel()` enables concurrent execution for one configured struct and can be combined with either error mode:
+
+```go
+v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
+valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
+    b.Parallel()
+    b.Field(&u.Name).As(str.Of).Required()
+})
+```
+
+With `CollectErrors`, results retain configuration order. With `StopAfterFirstFailure`, the first observed failed function wins; already running functions finish, pending functions are skipped, and the winner's complete error list is returned. Rules within a field remain sequential.
+
+Rule predicates, custom rules and struct-level `When` conditions must be safe for concurrent use. Fields must not modify values read by other fields, including through `Modify`, `CheckWith` or struct-level `When`. Parallel scheduling usually slows down lightweight validation, but can substantially speed up sufficiently heavy independent rules.
+
 ## Configure
 
 `valigo.Configure[T]` configures the rules of the struct type `T`:
@@ -91,7 +113,7 @@ Output:
 
 ```text
 [Should be fulfilled (Home.City: ) Should be fulfilled (Work.City: )]
-[Should be fulfilled (Work.City: <nil>)]
+[Should be fulfilled (Work.City)]
 ```
 
 When the validated object has a nil `Work`, the field `Work.City` is absent: rules skip it and `Required` fails, see [Absent values](https://insei.github.io/valigo/0.2/features/absent/index.md).

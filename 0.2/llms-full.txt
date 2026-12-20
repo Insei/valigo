@@ -117,7 +117,7 @@ The configurator knows nothing about strings, numbers or uuids: they are convers
 
 ### Validation of valid objects doesn't allocate
 
-The rules are built once by `Configure`. `Validate` reads the fields through precomputed accessors and calls the rules of every field, allocations happen only to build errors. A struct with string, number, uuid and slice rules, conditions and a struct level custom rule is validated with 0 allocations — the tests check it. On the same rules a valid object is validated about 4.7 times faster than by go-playground/validator and 1.3 times slower than by the same rules written by hand, an invalid one with translated messages — about 2 times faster than go-playground/validator builds its messages, see [Performance](https://insei.github.io/valigo/0.2/performance/index.md).
+The rules are built once by `Configure`. `Validate` reads the fields through precomputed accessors and calls the rules of every field, allocations happen only to build errors. A struct with string, number, uuid and slice rules, conditions and a struct level custom rule is validated with 0 allocations — the tests check it. On the same rules a valid object is validated about 4.7 times faster than by go-playground/validator and 1.3 times slower than by the same rules written by hand, an invalid one with translated messages — about 3.1 times faster than go-playground/validator builds its messages, see [Performance](https://insei.github.io/valigo/0.2/performance/index.md).
 
 ### Absent values are handled, not panicked on
 
@@ -143,7 +143,7 @@ See [Conditions](https://insei.github.io/valigo/0.2/features/conditions/index.md
 
 ### Messages in the language of the user, or codes for the client
 
-One validator serves all languages: the language of every request comes from the context, `NewAcceptLanguageMiddleware` puts the languages of the `Accept-Language` header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable `Code` and named `Params` of every error instead. See [Translations](https://insei.github.io/valigo/0.2/features/translations/index.md) and [Codes for clients](https://insei.github.io/valigo/0.2/features/errors/#codes-for-clients).
+One validator serves all languages: the language of every request comes from the context, `NewAcceptLanguageMiddleware` puts the languages of the `Accept-Language` header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable `Code` and can enable named `Params` through `WithErrorFields`. See [Translations](https://insei.github.io/valigo/0.2/features/translations/index.md) and [Codes for clients](https://insei.github.io/valigo/0.2/features/errors/#codes-for-clients).
 
 How the libraries compare, by their documentation:
 
@@ -153,7 +153,7 @@ How the libraries compare, by their documentation:
 | Language of a request       | from the context, one validator for all languages                     | a translator of `universal-translator` is picked and passed to `Translate` for every request | the messages are global                       |
 | Setup                       | none, `valigo.New()`                                                  | a translator per language and the registration of the translations of every tag              | replacing the message templates of the errors |
 | Plural forms                | CLDR categories in the locale files                                   | cardinal rules of `universal-translator`                                                     | —                                             |
-| Codes for clients           | `Code` and named `Params` of every error                              | the tag and one string parameter of a field error                                            | the code and the parameters of an error       |
+| Codes for clients           | `Code` by default, named `Params` when selected                       | the tag and one string parameter of a field error                                            | the code and the parameters of an error       |
 | Messages of own rules       | the message is its locale key, translated when a translation is added | a translation is registered for every tag                                                    | the message of the error                      |
 
 ### Slices, maps and other fields
@@ -196,24 +196,24 @@ A valid object:
 
 | Library                            | ns/op   | B/op  | allocs/op |
 | ---------------------------------- | ------- | ----- | --------- |
-| hand-written code, the lower bound | 288     | 0     | 0         |
-| valigo                             | **380** | **0** | **0**     |
-| zog                                | 1 673   | 6     | 2         |
-| go-playground/validator            | 1 791   | 296   | 16        |
-| ozzo-validation                    | 2 917   | 2 008 | 38        |
-| gookit/validate                    | 6 868   | 4 560 | 65        |
+| hand-written code, the lower bound | 295     | 0     | 0         |
+| valigo                             | **382** | **0** | **0**     |
+| zog                                | 1 704   | 6     | 2         |
+| go-playground/validator            | 1 794   | 296   | 16        |
+| ozzo-validation                    | 2 891   | 2 008 | 38        |
+| gookit/validate                    | 6 862   | 4 560 | 65        |
 
 An invalid object with 6 errors:
 
-| Library                                                | ns/op     | B/op      | allocs/op |
-| ------------------------------------------------------ | --------- | --------- | --------- |
-| hand-written code, errors without messages             | 573       | 288       | 8         |
-| valigo, translated messages                            | **2 124** | **1 168** | **14**    |
-| go-playground/validator, without messages              | 2 650     | 1 688     | 45        |
-| go-playground/validator, with `Error()` of every error | 4 182     | 2 488     | 69        |
-| zog, issues with messages                              | 4 558     | 1 059     | 24        |
-| ozzo-validation, with `Error()`                        | 12 748    | 11 034    | 140       |
-| gookit/validate                                        | 13 117    | 9 569     | 120       |
+| Library                                                | ns/op     | B/op    | allocs/op |
+| ------------------------------------------------------ | --------- | ------- | --------- |
+| hand-written code, errors without messages             | 567       | 288     | 8         |
+| valigo, translated messages                            | **1 334** | **624** | **11**    |
+| go-playground/validator, without messages              | 2 660     | 1 688   | 45        |
+| go-playground/validator, with `Error()` of every error | 4 135     | 2 488   | 69        |
+| zog, issues with messages                              | 4 570     | 1 059   | 24        |
+| ozzo-validation, with `Error()`                        | 12 729    | 11 034  | 140       |
+| gookit/validate                                        | 13 079    | 9 569   | 120       |
 
 valigo is about 1.3 times slower than the same rules written by hand on a valid object, it pays for the closures of the rules; it doesn't allocate either. The fields are read by the offsets of fmap without reflect, following the pointers of nested structs. Code generators of validators produce code like the hand-written one, so they are expected to be about as fast as it.
 
@@ -367,6 +367,28 @@ v := valigo.New(
 
 All options are optional, a `nil` argument keeps the default.
 
+By default, validation is sequential and `CollectErrors` runs every configured function in configuration order. The execution pipeline is selected once during `Configure`, without mode checks during validation. To stop after the first validation function that returns errors, use:
+
+```go
+v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
+```
+
+The stop applies between the configured validation functions. Every error returned by the first failed function is kept: a field, collection, `Or` or `Custom` can return several errors. Rules and conditions within that function execute normally. A false `When` condition only skips its function and doesn't stop the remaining fields.
+
+`Parallel()` enables concurrent execution for one configured struct and can be combined with either error mode:
+
+```go
+v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
+valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
+    b.Parallel()
+    b.Field(&u.Name).As(str.Of).Required()
+})
+```
+
+With `CollectErrors`, results retain configuration order. With `StopAfterFirstFailure`, the first observed failed function wins; already running functions finish, pending functions are skipped, and the winner's complete error list is returned. Rules within a field remain sequential.
+
+Rule predicates, custom rules and struct-level `When` conditions must be safe for concurrent use. Fields must not modify values read by other fields, including through `Modify`, `CheckWith` or struct-level `When`. Parallel scheduling usually slows down lightweight validation, but can substantially speed up sufficiently heavy independent rules.
+
 ## Configure
 
 `valigo.Configure[T]` configures the rules of the struct type `T`:
@@ -444,7 +466,7 @@ Output:
 
 ```text
 [Should be fulfilled (Home.City: ) Should be fulfilled (Work.City: )]
-[Should be fulfilled (Work.City: <nil>)]
+[Should be fulfilled (Work.City)]
 ```
 
 When the validated object has a nil `Work`, the field `Work.City` is absent: rules skip it and `Required` fails, see [Absent values](https://insei.github.io/valigo/0.2/features/absent/index.md).
@@ -651,7 +673,7 @@ func main() {
 Output:
 
 ```text
-[Should be fulfilled (Delivery.City: <nil>)]
+[Should be fulfilled (Delivery.City)]
 [Only interval[1 - 50] is allowed (Discount: 70)]
 ```
 
@@ -1763,7 +1785,7 @@ Output:
 ```text
 Should be fulfilled (Tags[1]: )
 Cannot be longer than 10 characters (Tags[2]: validation-library)
-Should be fulfilled (Editors[1]: <nil>)
+Should be fulfilled (Editors[1])
 Should be positive (Quantities[1]: 0)
 ```
 
@@ -1903,7 +1925,30 @@ type Error struct {
 }
 ```
 
-`Error()` returns `Message (Location: Value)`, or `Message` alone when both the location and the value are empty. `Error` has JSON field names of its own: `{"Message":"...","Location":"...","Value":...,"Code":"...","Params":{...}}`, `Code` and `Params` are omitted when empty. Convert it to your API format by the [transformer](#errors-transformer).
+`Error()` returns `Message (Location: Value)`, `Message (Location)` when value is absent, or `Message` alone when both the location and the value are empty. `Error` has JSON field names of its own: `{"Message":"...","Location":"...","Value":...,"Code":"...","Params":{...}}`, `Code` and `Params` are omitted when empty. Convert it to your API format by the [transformer](#errors-transformer).
+
+## Plain errors
+
+`PlainErrorFields` keeps the human-readable message and field location, while omitting the other typed metadata from errors created by valigo helpers:
+
+```go
+v := valigo.New(valigo.WithErrorFields(PlainErrorFields))
+```
+
+`ValidateTyped` returns errors with `Message` and `Location`; value, code and params are not stored. `Error()` returns `message (Location)` without a value. `Validate` converts them to compact human-readable errors without retaining an intermediate typed slice. Plain mode can be combined with parallel validation and either error mode.
+
+Custom transformers receive the same plain errors. The `problem` and huma integrations need field metadata and therefore need the default typed mode. Custom code that directly constructs `shared.Error` controls the fields of those literals itself.
+
+The available presets are:
+
+| Preset                  | Fields                                                            |
+| ----------------------- | ----------------------------------------------------------------- |
+| `TypedErrorFields`      | message, location, value and code                                 |
+| `PlainErrorFields`      | message and location                                              |
+| `StructuredErrorFields` | location, value, code and params, without translating the message |
+| `AllErrorFields`        | every field                                                       |
+
+Params are omitted by the default typed preset and can be enabled explicitly. Arbitrary combinations are supported, for example `WithErrorFields(ErrorLocation | ErrorCode | ErrorParams)`. When `Message` is omitted, `Error()` uses `Code` as the technical fallback. `WithErrorFields` panics on unknown bits.
 
 ## Codes for clients
 
@@ -1932,7 +1977,7 @@ type Event struct {
 }
 
 func main() {
-    v := valigo.New()
+    v := valigo.New(valigo.WithErrorFields(valigo.StructuredErrorFields))
     valigo.Configure[Event](v, func(b valigo.Configurator[Event], e *Event) {
         b.Field(&e.Title).As(str.Of).MaxLen(5)
         b.Field(&e.Seats).As(num.Of).AnyOfInterval(1, 100)
@@ -2166,6 +2211,12 @@ handler := translator.NewAcceptLanguageMiddleware()(mux)
 
 Without the middleware of `net/http`, e.g. in the `Resolve` of a huma input, put the languages of the header to the context by `translator.ContextWithAcceptLanguage(ctx, header)`, or any languages by `translator.ContextWithLanguages(ctx, "ru")`, e.g. the language of the user profile. Another source of the languages is set by `translator.WithPreferredLanguagesFn`.
 
+## Prepared messages
+
+With the built-in in-memory storage, validators prepare the translated and formatted messages of configured rules during `Configure`. Runtime only selects an immutable message by the languages of the context; there are no runtime writes, locks or stored request contexts.
+
+When translations change, the storage revision changes too, and validation uses direct translation instead of a stale prepared message. Custom translators and storages without snapshot support also use the direct path. Run `Configure` again to prepare a new snapshot after changing translations.
+
 ## Own messages
 
 Add the translations of your messages to a storage and pass the translator to the validator:
@@ -2359,10 +2410,7 @@ Output:
       "detail": "Не может содержать больше 2 элементов",
       "pointer": "#/tags",
       "location": "tags",
-      "code": "slice.max_len",
-      "params": {
-        "max": 2
-      }
+      "code": "slice.max_len"
     },
     {
       "detail": "Должно содержать только латинские буквы и цифры",
