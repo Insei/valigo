@@ -22,6 +22,20 @@ for arg in "$@"; do
 	esac
 done
 
+retry() {
+	local attempt
+	for attempt in 1 2 3 4 5; do
+		if "$@"; then
+			return 0
+		fi
+		if [ "$attempt" = 5 ]; then
+			return 1
+		fi
+		echo "Attempt $attempt failed; retrying in $((attempt * 2))s" >&2
+		sleep "$((attempt * 2))"
+	done
+}
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -38,7 +52,7 @@ npm ci
 if [ "$latest" = 1 ]; then
 	for library in $(node -p 'require("./benchmarks/suite.json").libraries.filter(name => name !== "zod").join(" ")'); do
 		module=$(node -p 'require("./benchmarks/testdata/"+process.argv[1]+"/library.json").module' "$library")
-		version=$(go list -m -f '{{.Version}}' "$module@latest")
+		version=$(retry timeout 30 go list -m -f '{{.Version}}' "$module@latest")
 		node --input-type=module - "$library" "$version" <<'NODE'
 import fs from 'node:fs'
 const [library, version] = process.argv.slice(2)
@@ -53,6 +67,8 @@ NODE
 	done
 	npm update zod
 fi
+
+retry timeout 180 go run ./cmd/bench --go "$goVersion" --check
 
 refreshArgs=()
 if [ "$refresh" = 1 ]; then
