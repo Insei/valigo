@@ -1,8 +1,8 @@
-# AEZA benchmark runners
+# Benchmark runners
 
-The `AEZA benchmarks` workflow runs the complete GoValidBench suite on a fresh dedicated VM and opens a pull request with the generated page and versioned results. Every run remeasures every configured version; old versions remain in `benchmarks/results`.
+The benchmark workflows run the complete GoValidBench suite and open a pull request with the generated page and versioned results. Every run remeasures every configured version; old versions remain in `benchmarks/results`.
 
-## Triggers
+## AEZA ephemeral runner
 
 - **Actions → AEZA benchmarks → Run workflow** starts a manual full run.
 - The optional `valigo_version` input adds a prerelease measurement of valigo from `main`, stored under that exact version. Set it to the next tag, review and merge the result PR, then create that tag. Existing versions remain unchanged.
@@ -32,6 +32,12 @@ Run `python3 scripts/aeza_runner.py products` to inspect other currently availab
 The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.
 
 Temporary AEZA read and delete failures are retried. If an SSH key creation response is lost, the provisioner looks up the key by its unique name before retrying, and removes any such key when provisioning fails.
+
+## Fixed Proxmox runner
+
+The `Proxmox benchmarks` workflow runs the same suite on a persistent self-hosted runner with reserved physical CPUs and a fixed CPU frequency. It supports the same `valigo_version` input and produces the same artifacts and result PRs. It does not provision or delete infrastructure and has a 90-minute benchmark timeout.
+
+The runner uses the `valigo-proxmox-bench` label and must have Go, Node.js and the benchmark dependencies installed before the workflow is started. Only the trusted `main` branch is checked out, and only manual runs are accepted. The runner's registration and benchmark jobs must remain restricted to this repository and workflow.
 
 ## Local checks
 
