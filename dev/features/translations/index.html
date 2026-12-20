@@ -1374,6 +1374,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#prepared-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepared messages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#own-messages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1779,6 +1790,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#prepared-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepared messages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#own-messages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1896,6 +1918,9 @@
 <div class="language-go highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nx">handler</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">translator</span><span class="p">.</span><span class="nx">NewAcceptLanguageMiddleware</span><span class="p">()(</span><span class="nx">mux</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Without the middleware of <code>net/http</code>, e.g. in the <code>Resolve</code> of a huma input, put the languages of the header to the context by <code>translator.ContextWithAcceptLanguage(ctx, header)</code>, or any languages by <code>translator.ContextWithLanguages(ctx, "ru")</code>, e.g. the language of the user profile. Another source of the languages is set by <code>translator.WithPreferredLanguagesFn</code>.</p>
+<h2 id="prepared-messages">Prepared messages<a class="headerlink" href="#prepared-messages" title="Permanent link">&para;</a></h2>
+<p>With the built-in in-memory storage, validators prepare the translated and formatted messages of configured rules during <code>Configure</code>. Runtime only selects an immutable message by the languages of the context; there are no runtime writes, locks or stored request contexts.</p>
+<p>When translations change, the storage revision changes too, and validation uses direct translation instead of a stale prepared message. Custom translators and storages without snapshot support also use the direct path. Run <code>Configure</code> again to prepare a new snapshot after changing translations.</p>
 <h2 id="own-messages">Own messages<a class="headerlink" href="#own-messages" title="Permanent link">&para;</a></h2>
 <p>Add the translations of your messages to a storage and pass the translator to the validator:</p>
 <div class="language-go highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">package</span><span class="w"> </span><span class="nx">main</span>

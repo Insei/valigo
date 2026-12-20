@@ -2188,6 +2188,12 @@ handler := translator.NewAcceptLanguageMiddleware()(mux)
 
 Without the middleware of `net/http`, e.g. in the `Resolve` of a huma input, put the languages of the header to the context by `translator.ContextWithAcceptLanguage(ctx, header)`, or any languages by `translator.ContextWithLanguages(ctx, "ru")`, e.g. the language of the user profile. Another source of the languages is set by `translator.WithPreferredLanguagesFn`.
 
+## Prepared messages
+
+With the built-in in-memory storage, validators prepare the translated and formatted messages of configured rules during `Configure`. Runtime only selects an immutable message by the languages of the context; there are no runtime writes, locks or stored request contexts.
+
+When translations change, the storage revision changes too, and validation uses direct translation instead of a stale prepared message. Custom translators and storages without snapshot support also use the direct path. Run `Configure` again to prepare a new snapshot after changing translations.
+
 ## Own messages
 
 Add the translations of your messages to a storage and pass the translator to the validator:
