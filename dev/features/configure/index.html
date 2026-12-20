@@ -1908,7 +1908,7 @@
 </span></code></pre></div>
 <p>Output:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>[Should be fulfilled (Home.City: ) Should be fulfilled (Work.City: )]
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>[Should be fulfilled (Work.City: &lt;nil&gt;)]
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>[Should be fulfilled (Work.City)]
 </span></code></pre></div>
 <p>When the validated object has a nil <code>Work</code>, the field <code>Work.City</code> is absent: rules skip it and <code>Required</code> fails, see <a href="../absent/">Absent values</a>.</p>
 <p>Embedded structs work the same way, <code>&amp;u.ID</code> for a field of an embedded <code>Base</code>. Unexported fields are allowed in the model, and unexported fields of the model itself can be configured too.</p>

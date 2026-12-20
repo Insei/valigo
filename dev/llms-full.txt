@@ -143,7 +143,7 @@ See [Conditions](https://insei.github.io/valigo/dev/features/conditions/index.md
 
 ### Messages in the language of the user, or codes for the client
 
-One validator serves all languages: the language of every request comes from the context, `NewAcceptLanguageMiddleware` puts the languages of the `Accept-Language` header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable `Code` and named `Params` of every error instead. See [Translations](https://insei.github.io/valigo/dev/features/translations/index.md) and [Codes for clients](https://insei.github.io/valigo/dev/features/errors/#codes-for-clients).
+One validator serves all languages: the language of every request comes from the context, `NewAcceptLanguageMiddleware` puts the languages of the `Accept-Language` header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable `Code` and can enable named `Params` through `WithErrorFields`. See [Translations](https://insei.github.io/valigo/dev/features/translations/index.md) and [Codes for clients](https://insei.github.io/valigo/dev/features/errors/#codes-for-clients).
 
 How the libraries compare, by their documentation:
 
@@ -153,7 +153,7 @@ How the libraries compare, by their documentation:
 | Language of a request       | from the context, one validator for all languages                     | a translator of `universal-translator` is picked and passed to `Translate` for every request | the messages are global                       |
 | Setup                       | none, `valigo.New()`                                                  | a translator per language and the registration of the translations of every tag              | replacing the message templates of the errors |
 | Plural forms                | CLDR categories in the locale files                                   | cardinal rules of `universal-translator`                                                     | —                                             |
-| Codes for clients           | `Code` and named `Params` of every error                              | the tag and one string parameter of a field error                                            | the code and the parameters of an error       |
+| Codes for clients           | `Code` by default, named `Params` when selected                       | the tag and one string parameter of a field error                                            | the code and the parameters of an error       |
 | Messages of own rules       | the message is its locale key, translated when a translation is added | a translation is registered for every tag                                                    | the message of the error                      |
 
 ### Slices, maps and other fields
@@ -466,7 +466,7 @@ Output:
 
 ```text
 [Should be fulfilled (Home.City: ) Should be fulfilled (Work.City: )]
-[Should be fulfilled (Work.City: <nil>)]
+[Should be fulfilled (Work.City)]
 ```
 
 When the validated object has a nil `Work`, the field `Work.City` is absent: rules skip it and `Required` fails, see [Absent values](https://insei.github.io/valigo/dev/features/absent/index.md).
@@ -673,7 +673,7 @@ func main() {
 Output:
 
 ```text
-[Should be fulfilled (Delivery.City: <nil>)]
+[Should be fulfilled (Delivery.City)]
 [Only interval[1 - 50] is allowed (Discount: 70)]
 ```
 
@@ -1785,7 +1785,7 @@ Output:
 ```text
 Should be fulfilled (Tags[1]: )
 Cannot be longer than 10 characters (Tags[2]: validation-library)
-Should be fulfilled (Editors[1]: <nil>)
+Should be fulfilled (Editors[1])
 Should be positive (Quantities[1]: 0)
 ```
 
@@ -1925,7 +1925,30 @@ type Error struct {
 }
 ```
 
-`Error()` returns `Message (Location: Value)`, or `Message` alone when both the location and the value are empty. `Error` has JSON field names of its own: `{"Message":"...","Location":"...","Value":...,"Code":"...","Params":{...}}`, `Code` and `Params` are omitted when empty. Convert it to your API format by the [transformer](#errors-transformer).
+`Error()` returns `Message (Location: Value)`, `Message (Location)` when value is absent, or `Message` alone when both the location and the value are empty. `Error` has JSON field names of its own: `{"Message":"...","Location":"...","Value":...,"Code":"...","Params":{...}}`, `Code` and `Params` are omitted when empty. Convert it to your API format by the [transformer](#errors-transformer).
+
+## Plain errors
+
+`PlainErrorFields` keeps the human-readable message and field location, while omitting the other typed metadata from errors created by valigo helpers:
+
+```go
+v := valigo.New(valigo.WithErrorFields(PlainErrorFields))
+```
+
+`ValidateTyped` returns errors with `Message` and `Location`; value, code and params are not stored. `Error()` returns `message (Location)` without a value. `Validate` converts them to compact human-readable errors without retaining an intermediate typed slice. Plain mode can be combined with parallel validation and either error mode.
+
+Custom transformers receive the same plain errors. The `problem` and huma integrations need field metadata and therefore need the default typed mode. Custom code that directly constructs `shared.Error` controls the fields of those literals itself.
+
+The available presets are:
+
+| Preset                  | Fields                                                            |
+| ----------------------- | ----------------------------------------------------------------- |
+| `TypedErrorFields`      | message, location, value and code                                 |
+| `PlainErrorFields`      | message and location                                              |
+| `StructuredErrorFields` | location, value, code and params, without translating the message |
+| `AllErrorFields`        | every field                                                       |
+
+Params are omitted by the default typed preset and can be enabled explicitly. Arbitrary combinations are supported, for example `WithErrorFields(ErrorLocation | ErrorCode | ErrorParams)`. When `Message` is omitted, `Error()` uses `Code` as the technical fallback. `WithErrorFields` panics on unknown bits.
 
 ## Codes for clients
 
@@ -1954,7 +1977,7 @@ type Event struct {
 }
 
 func main() {
-    v := valigo.New()
+    v := valigo.New(valigo.WithErrorFields(valigo.StructuredErrorFields))
     valigo.Configure[Event](v, func(b valigo.Configurator[Event], e *Event) {
         b.Field(&e.Title).As(str.Of).MaxLen(5)
         b.Field(&e.Seats).As(num.Of).AnyOfInterval(1, 100)
@@ -2387,10 +2410,7 @@ Output:
       "detail": "Не может содержать больше 2 элементов",
       "pointer": "#/tags",
       "location": "tags",
-      "code": "slice.max_len",
-      "params": {
-        "max": 2
-      }
+      "code": "slice.max_len"
     },
     {
       "detail": "Должно содержать только латинские буквы и цифры",

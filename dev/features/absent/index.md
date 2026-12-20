@@ -53,7 +53,7 @@ func main() {
 Output:
 
 ```text
-[Should be fulfilled (Delivery.City: <nil>)]
+[Should be fulfilled (Delivery.City)]
 [Only interval[1 - 50] is allowed (Discount: 70)]
 ```
 

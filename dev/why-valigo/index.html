@@ -1998,7 +1998,7 @@
 </span></code></pre></div>
 <p>See <a href="../features/conditions/">Conditions</a> and <a href="../features/custom/">Custom rules</a>.</p>
 <h3 id="messages-in-the-language-of-the-user-or-codes-for-the-client">Messages in the language of the user, or codes for the client<a class="headerlink" href="#messages-in-the-language-of-the-user-or-codes-for-the-client" title="Permanent link">&para;</a></h3>
-<p>One validator serves all languages: the language of every request comes from the context, <code>NewAcceptLanguageMiddleware</code> puts the languages of the <code>Accept-Language</code> header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable <code>Code</code> and named <code>Params</code> of every error instead. See <a href="../features/translations/">Translations</a> and <a href="../features/errors/#codes-for-clients">Codes for clients</a>.</p>
+<p>One validator serves all languages: the language of every request comes from the context, <code>NewAcceptLanguageMiddleware</code> puts the languages of the <code>Accept-Language</code> header there. The messages of the built-in rules are translated to English, German, Spanish, French and Russian with plural forms, your own messages are added to the same storage and work untranslated until you add translations. A client with its own locales gets a stable <code>Code</code> and can enable named <code>Params</code> through <code>WithErrorFields</code>. See <a href="../features/translations/">Translations</a> and <a href="../features/errors/#codes-for-clients">Codes for clients</a>.</p>
 <p>How the libraries compare, by their documentation:</p>
 <table>
 <thead>
@@ -2036,7 +2036,7 @@
 </tr>
 <tr>
 <td>Codes for clients</td>
-<td><code>Code</code> and named <code>Params</code> of every error</td>
+<td><code>Code</code> by default, named <code>Params</code> when selected</td>
 <td>the tag and one string parameter of a field error</td>
 <td>the code and the parameters of an error</td>
 </tr>

@@ -113,7 +113,7 @@ Output:
 
 ```text
 [Should be fulfilled (Home.City: ) Should be fulfilled (Work.City: )]
-[Should be fulfilled (Work.City: <nil>)]
+[Should be fulfilled (Work.City)]
 ```
 
 When the validated object has a nil `Work`, the field `Work.City` is absent: rules skip it and `Required` fails, see [Absent values](https://insei.github.io/valigo/dev/features/absent/index.md).
