@@ -47,7 +47,7 @@ func (m *MapFieldConfigurator[K, V]) check(ok func(n int) bool, msg Msg) {
 		if v == nil || ok(len(*v)) {
 			return errs
 		}
-		return append(errs, plan.build(ctx, h, len(*v)))
+		return append(errs, plan.build(ctx, len(*v)))
 	})
 }
 
@@ -75,7 +75,7 @@ func (m *MapFieldConfigurator[K, V]) Required() *MapFieldConfigurator[K, V] {
 		if v := get(obj); v != nil && len(*v) > 0 {
 			return errs
 		}
-		return append(errs, plan.build(ctx, h, nil))
+		return append(errs, plan.build(ctx, nil))
 	})
 	return m
 }

@@ -71,7 +71,7 @@ func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
 		if v == nil || ok(*v) {
 			return errs
 		}
-		return append(errs, plan.build(ctx, h, *v))
+		return append(errs, plan.build(ctx, *v))
 	})
 	return f
 }
@@ -93,7 +93,7 @@ func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
 		if v != nil {
 			val = *v
 		}
-		return append(errs, plan.build(ctx, h, val))
+		return append(errs, plan.build(ctx, val))
 	})
 	return f
 }
@@ -147,7 +147,7 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 		if o := get(obj); o == nil || ok(*v, *o) {
 			return errs
 		}
-		return append(errs, plan.build(ctx, h, *v))
+		return append(errs, plan.build(ctx, *v))
 	})
 	return f
 }
