@@ -44,18 +44,20 @@ type Field[T any] struct {
 // named types with the same underlying layout are allowed.
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
-func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *Field[T] {
+func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, stopField ...bool) *Field[T] {
 	plans := &errorPlanGroup{}
-	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field)), plans: plans, root: add,
+	stop := len(stopField) > 0 && stopField[0]
+	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field), stop), plans: plans, root: add,
 		rootDescribe: describe, schema: newConstraints(describe, field)}
 }
 
 // NewValueFieldFinalized creates a field whose validation can be replaced after the struct configuration is complete.
 // add returns a replacement function, finalize registers work for the end of the configuration.
-func NewValueFieldFinalized[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn) func(fn ValidationFn), finalize func(func()), describe Describe) *Field[T] {
+func NewValueFieldFinalized[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn) func(fn ValidationFn), finalize func(func()), describe Describe, stopField ...bool) *Field[T] {
 	plans := &errorPlanGroup{}
+	stop := len(stopField) > 0 && stopField[0]
 	root := func(fn ValidationFn) { add(fn) }
-	return &Field[T]{field: field, h: h, fields: fields, add: fieldSourceFinalized(add, valueGetter[T](field), finalize, plans), plans: plans, root: root,
+	return &Field[T]{field: field, h: h, fields: fields, add: fieldSourceFinalized(add, valueGetter[T](field), finalize, plans, stop), plans: plans, root: root,
 		rootDescribe: describe, schema: newConstraints(describe, field)}
 }
 
@@ -280,26 +282,94 @@ func Getter[T any](field fmap.Field) func(obj any) *T {
 
 // fieldSource applies checks to the struct field value read by get.
 // All checks of the field are registered as a single validation function, so the value is read once.
-const deferredValueThreshold = 3
+func fieldValidation[T any](checks *[]checkFunc[T], get func(obj any) *T, stopField bool) ValidationFn {
+	if stopField {
+		return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+			v := get(obj)
+			for _, check := range *checks {
+				start := len(errs)
+				errs = check(ctx, h, obj, v, errs)
+				if len(errs) > start {
+					break
+				}
+			}
+			return errs
+		}
+	}
+	return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+		v := get(obj)
+		for _, check := range *checks {
+			errs = check(ctx, h, obj, v, errs)
+		}
+		return errs
+	}
+}
 
-func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn checkFn[T]) {
-	var checks []checkFunc[T]
-	return func(fn checkFn[T]) {
-		checks = append(checks, fn.run)
+func deferredFieldValidation[T any](checks *[]checkFunc[T], get func(obj any) *T, stopField bool) ValidationFn {
+	if stopField {
+		return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+			fieldStart := len(errs)
+			v := get(obj)
+			for _, check := range *checks {
+				start := len(errs)
+				errs = check(ctx, h, obj, v, errs)
+				if len(errs) > start {
+					break
+				}
+			}
+			if len(errs) > fieldStart {
+				materializeErrorValues[T](errs[fieldStart:])
+			}
+			return errs
+		}
+	}
+	return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+		start := len(errs)
+		v := get(obj)
+		for _, check := range *checks {
+			errs = check(ctx, h, obj, v, errs)
+		}
+		if len(errs) > start {
+			materializeErrorValues[T](errs[start:])
+		}
+		return errs
+	}
+}
+
+func stopValidationSource(add func(fn ValidationFn)) func(fn ValidationFn) {
+	var checks []ValidationFn
+	return func(fn ValidationFn) {
+		checks = append(checks, fn)
 		if len(checks) > 1 {
 			return
 		}
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			v := get(obj)
 			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
+				start := len(errs)
+				errs = check(ctx, h, obj, errs)
+				if len(errs) > start {
+					break
+				}
 			}
 			return errs
 		})
 	}
 }
 
-func fieldSourceFinalized[T any](add func(fn ValidationFn) func(fn ValidationFn), get func(obj any) *T, finalize func(func()), plans *errorPlanGroup) func(fn checkFn[T]) {
+const deferredValueThreshold = 3
+
+func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T, stopField bool) func(fn checkFn[T]) {
+	var checks []checkFunc[T]
+	return func(fn checkFn[T]) {
+		checks = append(checks, fn.run)
+		if len(checks) > 1 {
+			return
+		}
+		add(fieldValidation(&checks, get, stopField))
+	}
+}
+
+func fieldSourceFinalized[T any](add func(fn ValidationFn) func(fn ValidationFn), get func(obj any) *T, finalize func(func()), plans *errorPlanGroup, stopField bool) func(fn checkFn[T]) {
 	var checks, deferred []checkFunc[T]
 	deferrable := 0
 	return func(fn checkFn[T]) {
@@ -314,29 +384,13 @@ func fieldSourceFinalized[T any](add func(fn ValidationFn) func(fn ValidationFn)
 		if len(checks) > 1 {
 			return
 		}
-		replace := add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			v := get(obj)
-			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
-			}
-			return errs
-		})
+		replace := add(fieldValidation(&checks, get, stopField))
 		finalize(func() {
 			if deferrable < deferredValueThreshold {
 				return
 			}
 			plans.active = true
-			replace(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-				start := len(errs)
-				v := get(obj)
-				for _, check := range deferred {
-					errs = check(ctx, h, obj, v, errs)
-				}
-				if len(errs) > start {
-					materializeErrorValues[T](errs[start:])
-				}
-				return errs
-			})
+			replace(deferredFieldValidation(&deferred, get, stopField))
 		})
 	}
 }

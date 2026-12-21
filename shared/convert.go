@@ -85,7 +85,7 @@ func RetypeSlice[E, U any](s *SliceFieldConfigurator[E]) *SliceFieldConfigurator
 	if same, ok := any(s).(*SliceFieldConfigurator[U]); ok {
 		return same
 	}
-	return &SliceFieldConfigurator[U]{field: s.field, h: s.h, fields: s.fields, get: elemsGetter[U](s.field), add: s.add, schema: s.schema}
+	return &SliceFieldConfigurator[U]{field: s.field, h: s.h, fields: s.fields, get: elemsGetter[U](s.field), add: s.add, stopField: s.stopField, schema: s.schema}
 }
 
 // SlicePtr converts the field of a pointer to a slice, *[]E, to the slice configurator, a nil pointer is absent:

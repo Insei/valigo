@@ -7,7 +7,7 @@ import (
 	"github.com/insei/valigo/translator"
 )
 
-func finalizedTestField[T any](t *testing.T, path string, h Helper, obj *sample, configure func(*Field[T])) []Error {
+func finalizedTestField[T any](t *testing.T, path string, h Helper, obj *sample, configure func(*Field[T]), stopField ...bool) []Error {
 	t.Helper()
 	if h == nil {
 		h = &plainErrorTestHelper{errorPlanTestHelper: &errorPlanTestHelper{}, fields: TypedErrorFields}
@@ -21,7 +21,7 @@ func finalizedTestField[T any](t *testing.T, path string, h Helper, obj *sample,
 	}
 	f := NewValueFieldFinalized[T](sampleField(t, path), h, sampleFields, add, func(fn func()) {
 		finalizers = append(finalizers, fn)
-	}, nil)
+	}, nil, stopField...)
 	configure(f)
 	for _, finalize := range finalizers {
 		finalize()
@@ -150,6 +150,19 @@ func TestFinalizedFieldConversions(t *testing.T) {
 		})
 		requireValues(t, errs)
 	})
+
+	t.Run("retype stops after failure", func(t *testing.T) {
+		called := false
+		errs := finalizedTestField(t, "Label", nil, &sample{Label: "value"}, func(f *Field[label]) {
+			Retype[label, string](f).Check(func(string) bool { return false }, "failed").
+				Check(func(string) bool { called = true; return false }, "skipped")
+			f.Check(func(label) bool { called = true; return false }, "also skipped")
+		}, true)
+		requireValues(t, errs, "value")
+		if called {
+			t.Error("a converted field ran a rule after a failure")
+		}
+	})
 }
 
 func TestFinalizedFieldWhen(t *testing.T) {
@@ -276,4 +289,133 @@ func TestDeferredErrorValueHelpers(t *testing.T) {
 	if f.planGroup() == nil || f.planGroup() != f.plans {
 		t.Error("planGroup did not initialize and retain the group")
 	}
+}
+
+func TestFinalizedFieldStopsAfterFailure(t *testing.T) {
+	t.Run("eager", func(t *testing.T) {
+		called := false
+		errs := finalizedTestField(t, "Text", nil, &sample{Text: "x"}, func(f *Field[string]) {
+			f.Check(func(string) bool { return false }, "first")
+			f.Check(func(string) bool { called = true; return false }, "skipped")
+		}, true)
+		requireValues(t, errs, "x")
+		if called {
+			t.Error("the eager field ran a rule after a failure")
+		}
+	})
+
+	t.Run("deferred custom errors", func(t *testing.T) {
+		called := false
+		errs := finalizedTestField(t, "Text", nil, &sample{Text: "x"}, func(f *Field[string]) {
+			f.Custom(func(context.Context, *FieldCustomHelper, string) []Error {
+				return []Error{{Message: "one"}, {Message: "two"}}
+			})
+			for range 3 {
+				f.Check(func(string) bool { called = true; return false }, "skipped")
+			}
+		}, true)
+		if len(errs) != 2 || errs[0].Message != "one" || errs[1].Message != "two" {
+			t.Errorf("custom errors = %+v", errs)
+		}
+		if called {
+			t.Error("the deferred field ran a rule after a failure")
+		}
+	})
+
+	t.Run("valid", func(t *testing.T) {
+		errs := finalizedTestField(t, "Text", nil, &sample{Text: "x"}, func(f *Field[string]) {
+			for range 3 {
+				f.Check(func(string) bool { return true }, "valid")
+			}
+		}, true)
+		requireValues(t, errs)
+	})
+}
+
+func TestStopCollectionAfterFirstFailure(t *testing.T) {
+	t.Run("slice elements", func(t *testing.T) {
+		var r rules
+		calls := 0
+		s := NewSliceFieldConfigurator[string](sampleField(t, "Texts"), pathHelper{}, sampleFields, r.add, nil, true)
+		s.Each(func(f *Field[string]) {
+			f.Check(func(string) bool { calls++; return false }, "failed").
+				Check(func(string) bool { calls++; return false }, "skipped")
+		})
+		errs := r.validateFull(&sample{Texts: []string{"a", "b"}})
+		if len(errs) != 1 || errs[0].Location != "Texts[0]" || calls != 1 {
+			t.Errorf("errors = %+v, calls = %d", errs, calls)
+		}
+	})
+
+	t.Run("slice rules", func(t *testing.T) {
+		var r rules
+		called := false
+		s := NewSliceFieldConfigurator[string](sampleField(t, "Texts"), pathHelper{}, sampleFields, r.add, nil, true)
+		s.Custom(func(context.Context, *FieldCustomHelper, Elems[string]) []Error {
+			return []Error{{Message: "failed"}}
+		}).Custom(func(context.Context, *FieldCustomHelper, Elems[string]) []Error {
+			called = true
+			return nil
+		})
+		errs := r.validateFull(&sample{})
+		if len(errs) != 1 || called {
+			t.Errorf("errors = %+v, next rule called = %t", errs, called)
+		}
+	})
+
+	t.Run("map elements", func(t *testing.T) {
+		var r rules
+		calls := 0
+		m := NewMapFieldConfigurator[string, string](mapsFields(&mapsModel.Labels), pathHelper{}, mapsFields, r.add, nil, true)
+		m.EachValue(func(f *Field[string]) {
+			f.Check(func(string) bool { calls++; return false }, "failed").
+				Check(func(string) bool { calls++; return false }, "skipped")
+		})
+		errs := r.validateFull(&mapsSample{Labels: map[string]string{"a": "x", "b": "y"}})
+		if len(errs) != 1 || calls != 1 {
+			t.Errorf("errors = %+v, calls = %d", errs, calls)
+		}
+	})
+
+	t.Run("map rules", func(t *testing.T) {
+		var r rules
+		called := false
+		m := NewMapFieldConfigurator[string, string](mapsFields(&mapsModel.Labels), pathHelper{}, mapsFields, r.add, nil, true)
+		m.Custom(func(context.Context, *FieldCustomHelper, map[string]string) []Error {
+			return []Error{{Message: "failed"}}
+		}).Custom(func(context.Context, *FieldCustomHelper, map[string]string) []Error {
+			called = true
+			return nil
+		})
+		errs := r.validateFull(&mapsSample{Labels: map[string]string{"a": "x"}})
+		if len(errs) != 1 || called {
+			t.Errorf("errors = %+v, next rule called = %t", errs, called)
+		}
+	})
+}
+
+func TestStopMapNilAndSort(t *testing.T) {
+	t.Run("nil map", func(t *testing.T) {
+		var r rules
+		m := NewMapFieldConfigurator[string, bool](mapsFields(&mapsModel.Inner.Tags), pathHelper{}, mapsFields, r.add, nil, true)
+		m.EachValue(func(f *Field[bool]) {
+			f.Check(func(bool) bool { return false }, "invalid")
+		})
+		if errs := r.validateFull(&mapsSample{}); len(errs) != 0 {
+			t.Errorf("nil map returned %+v", errs)
+		}
+	})
+
+	t.Run("multiple custom errors", func(t *testing.T) {
+		var r rules
+		m := NewMapFieldConfigurator[string, string](mapsFields(&mapsModel.Labels), pathHelper{}, mapsFields, r.add, nil, true)
+		m.EachValue(func(f *Field[string]) {
+			f.Custom(func(context.Context, *FieldCustomHelper, string) []Error {
+				return []Error{{Message: "one"}, {Message: "two"}}
+			})
+		})
+		if errs := r.validateFull(&mapsSample{Labels: map[string]string{"a": "x"}}); len(errs) != 2 {
+			t.Errorf("map custom errors = %+v", errs)
+		}
+	})
 }

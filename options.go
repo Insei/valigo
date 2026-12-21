@@ -19,13 +19,17 @@ const (
 	// In parallel mode the first observed failed function wins.
 	// All errors returned by that function are kept.
 	StopAfterFirstFailure
+	// StopFieldAfterFirstFailure stops the remaining rules of a field after its first failed rule.
+	// All errors returned by that rule, including a Custom rule, are kept; validation continues with the other fields.
+	// Slice and map fields stop after the first element that returns errors.
+	StopFieldAfterFirstFailure
 )
 
 // WithErrorMode returns an Option that sets the error collection mode.
 // The default is CollectErrors. It panics on an unknown mode.
 func WithErrorMode(mode ErrorMode) Option {
 	return optionFunc(func(v *Validator) {
-		if mode > StopAfterFirstFailure {
+		if mode > StopFieldAfterFirstFailure {
 			panic("valigo: unknown error mode")
 		}
 		v.errorMode = mode

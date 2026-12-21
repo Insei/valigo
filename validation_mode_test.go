@@ -439,6 +439,8 @@ func BenchmarkErrorMode(b *testing.B) {
 		{name: "parallel", parallel: true},
 		{name: "first-failure", errorMode: StopAfterFirstFailure},
 		{name: "parallel-first-failure", parallel: true, errorMode: StopAfterFirstFailure},
+		{name: "per-field", errorMode: StopFieldAfterFirstFailure},
+		{name: "parallel-per-field", parallel: true, errorMode: StopFieldAfterFirstFailure},
 	}
 	for _, test := range tests {
 		b.Run(test.name, func(b *testing.B) {

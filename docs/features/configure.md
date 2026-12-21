@@ -22,7 +22,15 @@ v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
 
 The stop applies between the configured validation functions. Every error returned by the first failed function is kept: a field, collection, `Or` or `Custom` can return several errors. Rules and conditions within that function execute normally. A false `When` condition only skips its function and doesn't stop the remaining fields.
 
-`Parallel()` enables concurrent execution for one configured struct and can be combined with either error mode:
+To stop the remaining rules of each field after its first failure, but continue with the other fields, use `StopFieldAfterFirstFailure`:
+
+```go
+v := valigo.New(valigo.WithErrorMode(valigo.StopFieldAfterFirstFailure))
+```
+
+The complete error list returned by the failed rule is kept, including multiple errors from `Custom`. A slice or map field stops after its first element that returns errors. A false `When` condition doesn't trigger the stop.
+
+`Parallel()` enables concurrent execution for one configured struct and can be combined with any error mode:
 
 ```go
 v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
