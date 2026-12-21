@@ -43,7 +43,7 @@ type Field[T any] struct {
 // NewValueField creates a Field for the struct field of type T or *T,
 // named types with the same underlying layout are allowed.
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
-// describe registers the constraints of its rules, it can be nil.
+// describe registers the constraints of its rules, it can be nil. stopField skips the remaining rules after a rule returns errors.
 func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, stopField ...bool) *Field[T] {
 	plans := &errorPlanGroup{}
 	stop := len(stopField) > 0 && stopField[0]
@@ -53,6 +53,7 @@ func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn
 
 // NewValueFieldFinalized creates a field whose validation can be replaced after the struct configuration is complete.
 // add returns a replacement function, finalize registers work for the end of the configuration.
+// stopField skips the remaining rules after a rule returns errors.
 func NewValueFieldFinalized[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn) func(fn ValidationFn), finalize func(func()), describe Describe, stopField ...bool) *Field[T] {
 	plans := &errorPlanGroup{}
 	stop := len(stopField) > 0 && stopField[0]

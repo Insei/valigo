@@ -153,7 +153,7 @@ type SliceFieldConfigurator[E any] struct {
 // NewSliceFieldConfigurator creates a SliceFieldConfigurator for the field of type []E, *[]E, []*E or *[]*E,
 // named types with the same underlying layout are allowed.
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
-// describe registers the constraints of its rules, it can be nil.
+// describe registers the constraints of its rules, it can be nil. stopField stops the field after the first returned error.
 func NewSliceFieldConfigurator[E any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, stopField ...bool) *SliceFieldConfigurator[E] {
 	stop := len(stopField) > 0 && stopField[0]
 	if stop {

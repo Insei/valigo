@@ -29,7 +29,7 @@ type MapFieldConfigurator[K comparable, V any] struct {
 
 // NewMapFieldConfigurator creates a MapFieldConfigurator for the field of type map[K]V,
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
-// describe registers the constraints of its rules, it can be nil.
+// describe registers the constraints of its rules, it can be nil. stopField stops the field after the first returned error.
 func NewMapFieldConfigurator[K comparable, V any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, stopField ...bool) *MapFieldConfigurator[K, V] {
 	stop := len(stopField) > 0 && stopField[0]
 	if stop {
