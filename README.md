@@ -1,8 +1,15 @@
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/valigo-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/valigo-logo.svg">
+    <img alt="valigo" src="docs/images/valigo-logo.png" width="600">
+  </picture>
+</h1>
+
 [![codecov](https://codecov.io/gh/Insei/valigo/graph/badge.svg?token=TK4XN3I2Q6)](https://codecov.io/gh/Insei/valigo)
 [![build](https://github.com/Insei/valigo/actions/workflows/go.yml/badge.svg)](https://github.com/Insei/valigo/actions/workflows/go.yml)
 [![Goreport](https://goreportcard.com/badge/github.com/insei/valigo)](https://goreportcard.com/report/github.com/insei/valigo)
 [![GoDoc](https://godoc.org/github.com/insei/valigo?status.svg)](https://godoc.org/github.com/insei/valigo)
-# valigo
 valigo is a performance-oriented struct validator for Go services that need compiler-checked rules, a zero-allocation success path and
 localized, machine-readable errors. Validation plans are written in Go next to the model and built once at startup.
 
