@@ -1,9 +1,6 @@
 <h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/valigo-logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/images/valigo-logo.svg">
-    <img alt="valigo" src="docs/images/valigo-logo.png" width="600">
-  </picture>
+  <img alt="valigo" src="docs/images/valigo-logo-dark.svg#gh-dark-mode-only" width="600">
+  <img alt="valigo" src="docs/images/valigo-logo.svg#gh-light-mode-only" width="600">
 </h1>
 
 [![codecov](https://codecov.io/gh/Insei/valigo/graph/badge.svg?token=TK4XN3I2Q6)](https://codecov.io/gh/Insei/valigo)
