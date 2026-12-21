@@ -25,14 +25,30 @@ func (s *SliceFieldConfigurator[E]) As[R any](conv func(s *SliceFieldConfigurato
 // Use it in conversions of pointer fields, e.g. num.Ptr is num.Of of the dereferenced field.
 func Deref[T any](f *Field[*T]) *Field[T] {
 	add := f.add
-	return &Field[T]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(fn checkFn[T]) {
-		add(func(ctx context.Context, h Helper, obj any, v **T, errs []Error) []Error {
+	plans := f.planGroup()
+	return &Field[T]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, plans: plans, add: func(fn checkFn[T]) {
+		wrapped := checkFn[*T]{run: func(ctx context.Context, h Helper, obj any, v **T, errs []Error) []Error {
 			var p *T
 			if v != nil {
 				p = *v
 			}
-			return fn(ctx, h, obj, p, errs)
-		})
+			return fn.run(ctx, h, obj, p, errs)
+		}}
+		if fn.deferred != nil {
+			wrapped.deferred = func(ctx context.Context, h Helper, obj any, v **T, errs []Error) []Error {
+				var p *T
+				if v != nil {
+					p = *v
+				}
+				start := len(errs)
+				errs = fn.deferred(ctx, h, obj, p, errs)
+				if len(errs) > start {
+					materializeErrorValues[T](errs[start:])
+				}
+				return errs
+			}
+		}
+		add(wrapped)
 	}}
 }
 
@@ -44,10 +60,22 @@ func Retype[T, U any](f *Field[T]) *Field[U] {
 	}
 	mustLayout[U](f.field, reflect.TypeFor[T]())
 	add := f.add
-	return &Field[U]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(fn checkFn[U]) {
-		add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-			return fn(ctx, h, obj, (*U)(unsafe.Pointer(v)), errs)
-		})
+	plans := f.planGroup()
+	return &Field[U]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, plans: plans, add: func(fn checkFn[U]) {
+		wrapped := checkFn[T]{run: func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+			return fn.run(ctx, h, obj, (*U)(unsafe.Pointer(v)), errs)
+		}}
+		if fn.deferred != nil {
+			wrapped.deferred = func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+				start := len(errs)
+				errs = fn.deferred(ctx, h, obj, (*U)(unsafe.Pointer(v)), errs)
+				if len(errs) > start {
+					materializeErrorValues[U](errs[start:])
+				}
+				return errs
+			}
+		}
+		add(wrapped)
 	}}
 }
 

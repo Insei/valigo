@@ -74,7 +74,12 @@ type paramsHelper interface {
 }
 
 type errorPlan[T any] struct {
-	build func(context.Context, *T) Error
+	build    func(context.Context, *T) Error
+	deferred func(context.Context, any) Error
+}
+
+type errorPlanGroup struct {
+	active bool
 }
 
 type errorPreparer interface {
@@ -104,6 +109,48 @@ func emptyErrorMessage[T any](context.Context, *T, any) string {
 	return ""
 }
 
+type deferredErrorValue[T any] *T
+
+func deferredErrorValueOf[T any](value *T, errs []Error) any {
+	if len(errs) > 0 {
+		if previous, ok := errs[len(errs)-1].Value.(deferredErrorValue[T]); ok {
+			return previous
+		}
+	}
+	return deferredErrorValue[T](value)
+}
+
+func materializeErrorValue[T any](err *Error) {
+	if marker, ok := err.Value.(deferredErrorValue[T]); ok {
+		err.Value = errorValue((*T)(marker))
+	}
+}
+
+func materializeErrorValues[T any](errs []Error) {
+	if len(errs) == 1 {
+		materializeErrorValue[T](&errs[0])
+		return
+	}
+	materializeErrorValuesMany[T](errs)
+}
+
+func materializeErrorValuesMany[T any](errs []Error) {
+	var previous *T
+	var value any
+	for i := range errs {
+		marker, ok := errs[i].Value.(deferredErrorValue[T])
+		if !ok {
+			continue
+		}
+		current := (*T)(marker)
+		if current != previous {
+			value = errorValue(current)
+			previous = current
+		}
+		errs[i].Value = value
+	}
+}
+
 func newErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
 	fields := TypedErrorFields
 	if fh, ok := h.(fieldSetHelper); ok {
@@ -125,15 +172,25 @@ func newTypedErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] 
 	location := h.FieldLocation(field)
 	if preparer, ok := h.(errorPreparer); ok {
 		if prepared := preparer.PrepareMessage(msg); prepared != nil {
-			return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
-				return Error{Location: location, Message: prepared.Resolve(ctx), Value: errorValue(value), Code: msg.Code}
-			}}
+			return errorPlan[T]{
+				build: func(ctx context.Context, value *T) Error {
+					return Error{Location: location, Message: prepared.Resolve(ctx), Value: errorValue(value), Code: msg.Code}
+				},
+				deferred: func(ctx context.Context, value any) Error {
+					return Error{Location: location, Message: prepared.Resolve(ctx), Value: value, Code: msg.Code}
+				},
+			}
 		}
 	}
 	if mh, ok := h.(messageHelper); ok {
-		return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
-			return Error{Location: location, Message: mh.MessageParams(ctx, msg.Key, msg.Args, msg.Params), Value: errorValue(value), Code: msg.Code}
-		}}
+		return errorPlan[T]{
+			build: func(ctx context.Context, value *T) Error {
+				return Error{Location: location, Message: mh.MessageParams(ctx, msg.Key, msg.Args, msg.Params), Value: errorValue(value), Code: msg.Code}
+			},
+			deferred: func(ctx context.Context, value any) Error {
+				return Error{Location: location, Message: mh.MessageParams(ctx, msg.Key, msg.Args, msg.Params), Value: value, Code: msg.Code}
+			},
+		}
 	}
 	if ph, ok := h.(paramsHelper); ok {
 		return errorPlan[T]{build: func(ctx context.Context, value *T) Error {
@@ -171,9 +228,14 @@ func newPlainErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] 
 
 func newStructuredErrorPlan[T any](h Helper, field fmap.Field, msg Msg) errorPlan[T] {
 	location := h.FieldLocation(field)
-	return errorPlan[T]{build: func(_ context.Context, value *T) Error {
-		return Error{Location: location, Value: errorValue(value), Code: msg.Code, Params: msg.Params}
-	}}
+	return errorPlan[T]{
+		build: func(_ context.Context, value *T) Error {
+			return Error{Location: location, Value: errorValue(value), Code: msg.Code, Params: msg.Params}
+		},
+		deferred: func(_ context.Context, value any) Error {
+			return Error{Location: location, Value: value, Code: msg.Code, Params: msg.Params}
+		},
+	}
 }
 
 func newCustomErrorPlan[T any](h Helper, field fmap.Field, msg Msg, fields ErrorFields) errorPlan[T] {

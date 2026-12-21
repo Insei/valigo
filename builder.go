@@ -20,12 +20,13 @@ type Configurator[T any] struct {
 
 // builder holds the configuration state shared by Configurator copies.
 type builder[T any] struct {
-	v        *Validator
-	obj      *T
-	fields   fmap.Storage
-	rules    *[]shared.ValidationFn
-	parallel *bool
-	when     func(ctx context.Context, obj *T) bool
+	v          *Validator
+	obj        *T
+	fields     fmap.Storage
+	rules      *[]shared.ValidationFn
+	parallel   *bool
+	when       func(ctx context.Context, obj *T) bool
+	finalizers *[]func()
 }
 
 // field returns the model field by the pointer to it.
@@ -37,18 +38,35 @@ func (c Configurator[T]) field(fieldPtr any) fmap.Field {
 	return field
 }
 
+func (c Configurator[T]) applyWhen(fn shared.ValidationFn) shared.ValidationFn {
+	when := c.b.when
+	if when == nil {
+		return fn
+	}
+	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
+		if !when(ctx, obj.(*T)) {
+			return errs
+		}
+		return fn(ctx, h, obj, errs)
+	}
+}
+
 // add registers a validation function, the struct level condition is applied if set.
 func (c Configurator[T]) add(fn shared.ValidationFn) {
-	if when := c.b.when; when != nil {
-		inner := fn
-		fn = func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
-			if !when(ctx, obj.(*T)) {
-				return errs
-			}
-			return inner(ctx, h, obj, errs)
-		}
-	}
+	*c.b.rules = append(*c.b.rules, c.applyWhen(fn))
+}
+
+func (c Configurator[T]) addReplaceable(fn shared.ValidationFn) func(shared.ValidationFn) {
+	fn = c.applyWhen(fn)
+	index := len(*c.b.rules)
 	*c.b.rules = append(*c.b.rules, fn)
+	return func(fn shared.ValidationFn) {
+		(*c.b.rules)[index] = c.applyWhen(fn)
+	}
+}
+
+func (c Configurator[T]) finalize(fn func()) {
+	*c.b.finalizers = append(*c.b.finalizers, fn)
 }
 
 // describe returns the registration of the constraints of the rules of T, nil under the struct level When:
@@ -127,7 +145,7 @@ func (c Configurator[T]) Custom(fn func(ctx context.Context, h shared.StructCust
 // b.Field(&m.Name).As(str.Of), b.Field(&m.Discount).As(num.Ptr).
 func (c Configurator[T]) Field[F any](fieldPtr *F) *shared.Field[F] {
 	field := c.field(fieldPtr)
-	return shared.NewValueField[F](field, c.b.v.helper, c.field, c.add, c.describe())
+	return shared.NewValueFieldFinalized[F](field, c.b.v.helper, c.field, c.addReplaceable, c.finalize, c.describe())
 }
 
 // Slice returns the configurator of the slice field with the rules of the slice itself,

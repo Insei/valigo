@@ -14,7 +14,12 @@ type ValidationFn func(ctx context.Context, h Helper, obj any, errs []Error) []E
 
 // checkFn checks a single value: a struct field or a slice element, obj is the validated object.
 // v is nil when the value is absent, i.e. a nil pointer field or a field of a nil nested struct.
-type checkFn[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error
+type checkFunc[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error
+
+type checkFn[T any] struct {
+	run      checkFunc[T]
+	deferred checkFunc[T]
+}
 
 // Fields resolves a pointer to a field of the model of the configured struct to the field, it panics for other pointers.
 type Fields func(fieldPtr any) fmap.Field
@@ -26,6 +31,7 @@ type Field[T any] struct {
 	h      Helper
 	fields Fields
 	add    func(fn checkFn[T])
+	plans  *errorPlanGroup
 	// root registers validation functions of the struct field itself, nil for the fields derived by When,
 	// conversions and for slice elements
 	root func(fn ValidationFn)
@@ -39,8 +45,25 @@ type Field[T any] struct {
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
 func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *Field[T] {
-	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field)), root: add,
+	plans := &errorPlanGroup{}
+	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field)), plans: plans, root: add,
 		rootDescribe: describe, schema: newConstraints(describe, field)}
+}
+
+// NewValueFieldFinalized creates a field whose validation can be replaced after the struct configuration is complete.
+// add returns a replacement function, finalize registers work for the end of the configuration.
+func NewValueFieldFinalized[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn) func(fn ValidationFn), finalize func(func()), describe Describe) *Field[T] {
+	plans := &errorPlanGroup{}
+	root := func(fn ValidationFn) { add(fn) }
+	return &Field[T]{field: field, h: h, fields: fields, add: fieldSourceFinalized(add, valueGetter[T](field), finalize, plans), plans: plans, root: root,
+		rootDescribe: describe, schema: newConstraints(describe, field)}
+}
+
+func (f *Field[T]) planGroup() *errorPlanGroup {
+	if f.plans == nil {
+		f.plans = &errorPlanGroup{}
+	}
+	return f.plans
 }
 
 // newConstraints returns the constraints of the struct field, describe can be nil.
@@ -67,12 +90,22 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 // CheckMsg adds a rule that fails with msg when ok returns false. Absent values are skipped.
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	check := checkFn[T]{run: func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		if v == nil || ok(*v) {
 			return errs
 		}
 		return append(errs, plan.build(ctx, v))
-	})
+	}}
+	if plan.deferred != nil {
+		check.deferred = func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+			if v == nil || ok(*v) {
+				return errs
+			}
+			value := deferredErrorValueOf(v, errs)
+			return append(errs, plan.deferred(ctx, value))
+		}
+	}
+	f.add(check)
 	return f
 }
 
@@ -85,12 +118,22 @@ func (f *Field[T]) Required(ok func(v T) bool, localeKey string) *Field[T] {
 // RequiredMsg adds a rule that fails with msg when the value is absent or ok returns false.
 func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	check := checkFn[T]{run: func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		if v != nil && ok(*v) {
 			return errs
 		}
 		return append(errs, plan.build(ctx, v))
-	})
+	}}
+	if plan.deferred != nil {
+		check.deferred = func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+			if v != nil && ok(*v) {
+				return errs
+			}
+			value := deferredErrorValueOf(v, errs)
+			return append(errs, plan.deferred(ctx, value))
+		}
+	}
+	f.add(check)
 	return f
 }
 
@@ -99,24 +142,28 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 	if f.schema.modified != nil {
 		*f.schema.modified = true
 	}
-	f.add(func(_ context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
+	plans := f.planGroup()
+	f.add(checkFn[T]{run: func(_ context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
 		if v != nil {
+			if len(errs) > 0 && plans.active {
+				materializeErrorValues[T](errs)
+			}
 			fn(v)
 		}
 		return errs
-	})
+	}})
 	return f
 }
 
 // Custom adds a user defined rule. Absent values are skipped.
 func (f *Field[T]) Custom(fn func(ctx context.Context, h *FieldCustomHelper, value T) []Error) *Field[T] {
 	customHelper := NewFieldCustomHelper(f.field, f.h)
-	f.add(func(ctx context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
+	f.add(checkFn[T]{run: func(ctx context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
 		if v == nil {
 			return errs
 		}
 		return append(errs, fn(ctx, customHelper, *v)...)
-	})
+	}})
 	return f
 }
 
@@ -136,7 +183,7 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 	msg = msg.with("field", f.h.FieldLocation(otherField))
 	plan := newErrorPlan[T](f.h, field, msg)
 	get := valueGetter[U](otherField)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	check := checkFn[T]{run: func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		if v == nil {
 			return errs
 		}
@@ -144,7 +191,20 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 			return errs
 		}
 		return append(errs, plan.build(ctx, v))
-	})
+	}}
+	if plan.deferred != nil {
+		check.deferred = func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+			if v == nil {
+				return errs
+			}
+			if o := get(obj); o == nil || ok(*v, *o) {
+				return errs
+			}
+			value := deferredErrorValueOf(v, errs)
+			return append(errs, plan.deferred(ctx, value))
+		}
+	}
+	f.add(check)
 	return f
 }
 
@@ -155,13 +215,23 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 		return f
 	}
 	add := f.add
-	return &Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(fn checkFn[T]) {
-		add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	plans := f.planGroup()
+	return &Field[T]{field: f.field, h: f.h, fields: f.fields, plans: plans, add: func(fn checkFn[T]) {
+		wrapped := checkFn[T]{run: func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 			if v == nil || !cond(ctx, *v) {
 				return errs
 			}
-			return fn(ctx, h, obj, v, errs)
-		})
+			return fn.run(ctx, h, obj, v, errs)
+		}}
+		if fn.deferred != nil {
+			wrapped.deferred = func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+				if v == nil || !cond(ctx, *v) {
+					return errs
+				}
+				return fn.deferred(ctx, h, obj, v, errs)
+			}
+		}
+		add(wrapped)
 	}}
 }
 
@@ -171,18 +241,19 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 // and the next ones are skipped after one passes. A value that passes the first alternative is checked without
 // allocations; the errors of the failed alternatives are built and dropped, so the next alternatives allocate them.
 func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
+	plans := f.planGroup()
 	alts := make([][]checkFn[T], len(alternatives))
 	for i, configure := range alternatives {
-		configure(&Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(fn checkFn[T]) {
+		configure(&Field[T]{field: f.field, h: f.h, fields: f.fields, plans: plans, add: func(fn checkFn[T]) {
 			alts[i] = append(alts[i], fn)
 		}})
 	}
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(checkFn[T]{run: func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		n, first := len(errs), len(errs)
 		for i, checks := range alts {
 			start := len(errs)
 			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
+				errs = check.run(ctx, h, obj, v, errs)
 			}
 			if len(errs) == start {
 				clear(errs[n:start])
@@ -196,7 +267,7 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 			errs = errs[:start]
 		}
 		return errs[:first]
-	})
+	}})
 	return f
 }
 
@@ -209,10 +280,12 @@ func Getter[T any](field fmap.Field) func(obj any) *T {
 
 // fieldSource applies checks to the struct field value read by get.
 // All checks of the field are registered as a single validation function, so the value is read once.
+const deferredValueThreshold = 3
+
 func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn checkFn[T]) {
-	var checks []checkFn[T]
+	var checks []checkFunc[T]
 	return func(fn checkFn[T]) {
-		checks = append(checks, fn)
+		checks = append(checks, fn.run)
 		if len(checks) > 1 {
 			return
 		}
@@ -222,6 +295,48 @@ func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn
 				errs = check(ctx, h, obj, v, errs)
 			}
 			return errs
+		})
+	}
+}
+
+func fieldSourceFinalized[T any](add func(fn ValidationFn) func(fn ValidationFn), get func(obj any) *T, finalize func(func()), plans *errorPlanGroup) func(fn checkFn[T]) {
+	var checks, deferred []checkFunc[T]
+	deferrable := 0
+	return func(fn checkFn[T]) {
+		checks = append(checks, fn.run)
+		deferredFn := fn.deferred
+		if deferredFn == nil {
+			deferredFn = fn.run
+		} else {
+			deferrable++
+		}
+		deferred = append(deferred, deferredFn)
+		if len(checks) > 1 {
+			return
+		}
+		replace := add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+			v := get(obj)
+			for _, check := range checks {
+				errs = check(ctx, h, obj, v, errs)
+			}
+			return errs
+		})
+		finalize(func() {
+			if deferrable < deferredValueThreshold {
+				return
+			}
+			plans.active = true
+			replace(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+				start := len(errs)
+				v := get(obj)
+				for _, check := range deferred {
+					errs = check(ctx, h, obj, v, errs)
+				}
+				if len(errs) > start {
+					materializeErrorValues[T](errs[start:])
+				}
+				return errs
+			})
 		})
 	}
 }

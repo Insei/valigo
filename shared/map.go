@@ -136,10 +136,10 @@ func (m *MapFieldConfigurator[K, V]) EachValue(fn func(value *Field[V])) *MapFie
 // All checks are registered as a single validation function. The checked value is copied to a pooled slot,
 // so valid maps are validated without allocations. Errors are sorted by location, the order of a map is random.
 func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T) func(fn checkFn[T]) {
-	var checks []checkFn[T]
+	var checks []checkFunc[T]
 	slots := &sync.Pool{New: func() any { return new(T) }}
 	return func(fn checkFn[T]) {
-		checks = append(checks, fn)
+		checks = append(checks, fn.run)
 		if len(checks) > 1 {
 			return
 		}

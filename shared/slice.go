@@ -89,9 +89,9 @@ func elemsGetter[E any](field fmap.Field) func(obj any) (Elems[E], bool) {
 // All checks are registered as a single validation function, so the slice is read once.
 // Locations of the elements errors are suffixed with the element index, e.g. Tags[1].
 func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool)) func(fn checkFn[E]) {
-	var checks []checkFn[E]
+	var checks []checkFunc[E]
 	return func(fn checkFn[E]) {
-		checks = append(checks, fn)
+		checks = append(checks, fn.run)
 		if len(checks) > 1 {
 			return
 		}

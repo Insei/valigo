@@ -371,6 +371,64 @@ func TestStopAfterFirstFailureWithoutRules(t *testing.T) {
 	}
 }
 
+func TestFinalizedFieldsPreserveOrder(t *testing.T) {
+	for _, mode := range []ErrorMode{CollectErrors, StopAfterFirstFailure} {
+		v := New(WithErrorMode(mode))
+		Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
+			b.Field(&m.First).Check(func(string) bool { return false }, "first-1").
+				Check(func(string) bool { return false }, "first-2").
+				Check(func(string) bool { return false }, "first-3")
+			b.Custom(func(ctx context.Context, h shared.StructCustomHelper, obj *validationModeModel) []shared.Error {
+				return []shared.Error{h.ErrorT(ctx, &obj.First, obj.First, "custom")}
+			})
+			b.Field(&m.Second).Check(func(string) bool { return false }, "second-1").
+				Check(func(string) bool { return false }, "second-2").
+				Check(func(string) bool { return false }, "second-3")
+		})
+		errs := v.ValidateTyped(context.Background(), &validationModeModel{})
+		codes := make([]string, len(errs))
+		for i := range errs {
+			codes[i] = errs[i].Code
+		}
+		want := []string{"first-1", "first-2", "first-3"}
+		if mode == CollectErrors {
+			want = append(want, "custom", "second-1", "second-2", "second-3")
+		}
+		if !slices.Equal(codes, want) {
+			t.Errorf("mode %d error order = %v, want %v", mode, codes, want)
+		}
+	}
+}
+
+func TestStopAfterFirstFailureWithFinalizedWhen(t *testing.T) {
+	for _, apply := range []bool{false, true} {
+		v := New(WithErrorMode(StopAfterFirstFailure))
+		Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
+			b.When(func(_ context.Context, obj *validationModeModel) bool { return obj.First == "apply" }).
+				Field(&m.Second).Check(func(string) bool { return false }, "conditional-1").
+				Check(func(string) bool { return false }, "conditional-2").
+				Check(func(string) bool { return false }, "conditional-3")
+			b.Field(&m.Third).Check(func(string) bool { return false }, "next")
+		})
+		obj := &validationModeModel{}
+		if apply {
+			obj.First = "apply"
+		}
+		errs := v.ValidateTyped(context.Background(), obj)
+		want := []string{"next"}
+		if apply {
+			want = []string{"conditional-1", "conditional-2", "conditional-3"}
+		}
+		codes := make([]string, len(errs))
+		for i := range errs {
+			codes[i] = errs[i].Code
+		}
+		if !slices.Equal(codes, want) {
+			t.Errorf("apply %t error codes = %v, want %v", apply, codes, want)
+		}
+	}
+}
+
 func BenchmarkErrorMode(b *testing.B) {
 	tests := []struct {
 		name      string

@@ -294,9 +294,13 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	// allocate all pointer fields values recursively
 	zero.Must(model)
 	var rules []shared.ValidationFn
+	var finalizers []func()
 	parallel := false
-	b := &builder[T]{v: v, obj: model, fields: fields, rules: &rules, parallel: &parallel}
+	b := &builder[T]{v: v, obj: model, fields: fields, rules: &rules, parallel: &parallel, finalizers: &finalizers}
 	fn(Configurator[T]{b: b}, model)
+	for _, finalize := range finalizers {
+		finalize()
+	}
 	pipeline := sequentialPipeline
 	switch {
 	case parallel && v.errorMode == StopAfterFirstFailure:
