@@ -88,46 +88,78 @@ func elemsGetter[E any](field fmap.Field) func(obj any) (Elems[E], bool) {
 // eachSource applies checks to every element of the slice read by get.
 // All checks are registered as a single validation function, so the slice is read once.
 // Locations of the elements errors are suffixed with the element index, e.g. Tags[1].
-func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool)) func(fn checkFn[E]) {
+func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool), stopField bool) func(fn checkFn[E]) {
 	var checks []checkFn[E]
 	return func(fn checkFn[E]) {
 		checks = append(checks, fn)
 		if len(checks) > 1 {
 			return
 		}
-		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+		add(eachValidation(&checks, get, stopField))
+	}
+}
+
+func eachValidation[E any](checks *[]checkFn[E], get func(obj any) (Elems[E], bool), stopField bool) ValidationFn {
+	if stopField {
+		return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			elems, _ := get(obj)
 			for i := range elems.n {
 				v := elems.At(i)
 				n := len(errs)
-				for _, check := range checks {
+				for _, check := range *checks {
+					start := len(errs)
 					errs = check(ctx, h, obj, v, errs)
+					if len(errs) > start {
+						break
+					}
 				}
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + strconv.Itoa(i) + "]"
 				}
+				if len(errs) > n {
+					break
+				}
 			}
 			return errs
-		})
+		}
+	}
+	return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+		elems, _ := get(obj)
+		for i := range elems.n {
+			v := elems.At(i)
+			n := len(errs)
+			for _, check := range *checks {
+				errs = check(ctx, h, obj, v, errs)
+			}
+			for j := n; j < len(errs); j++ {
+				errs[j].Location += "[" + strconv.Itoa(i) + "]"
+			}
+		}
+		return errs
 	}
 }
 
 // SliceFieldConfigurator configures rules for the slice itself, e.g. its length.
 type SliceFieldConfigurator[E any] struct {
-	field  fmap.Field
-	h      Helper
-	fields Fields
-	get    func(obj any) (Elems[E], bool)
-	add    func(fn ValidationFn)
-	schema constraints
+	field     fmap.Field
+	h         Helper
+	fields    Fields
+	get       func(obj any) (Elems[E], bool)
+	add       func(fn ValidationFn)
+	stopField bool
+	schema    constraints
 }
 
 // NewSliceFieldConfigurator creates a SliceFieldConfigurator for the field of type []E, *[]E, []*E or *[]*E,
 // named types with the same underlying layout are allowed.
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
-func NewSliceFieldConfigurator[E any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *SliceFieldConfigurator[E] {
-	return &SliceFieldConfigurator[E]{field: field, h: h, fields: fields, get: elemsGetter[E](field), add: add,
+func NewSliceFieldConfigurator[E any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, stopField ...bool) *SliceFieldConfigurator[E] {
+	stop := len(stopField) > 0 && stopField[0]
+	if stop {
+		add = stopValidationSource(add)
+	}
+	return &SliceFieldConfigurator[E]{field: field, h: h, fields: fields, get: elemsGetter[E](field), add: add, stopField: stop,
 		schema: newConstraints(describe, field)}
 }
 
@@ -146,7 +178,7 @@ func (s *SliceFieldConfigurator[E]) Each(fn func(elem *Field[E])) *SliceFieldCon
 
 // EachField returns a Field that applies rules to every element of the slice.
 func (s *SliceFieldConfigurator[E]) EachField() *Field[E] {
-	return &Field[E]{field: s.field, h: s.h, fields: s.fields, add: eachSource(s.add, s.get), schema: s.schema.child(PathItems)}
+	return &Field[E]{field: s.field, h: s.h, fields: s.fields, add: eachSource(s.add, s.get, s.stopField), schema: s.schema.child(PathItems)}
 }
 
 func (s *SliceFieldConfigurator[E]) check(ok func(n int) bool, msg Msg) {
@@ -212,7 +244,7 @@ func (s *SliceFieldConfigurator[E]) When(whenFn func(ctx context.Context, value 
 		return s
 	}
 	add, get := s.add, s.get
-	return &SliceFieldConfigurator[E]{field: s.field, h: s.h, fields: s.fields, get: get, add: func(fn ValidationFn) {
+	return &SliceFieldConfigurator[E]{field: s.field, h: s.h, fields: s.fields, get: get, stopField: s.stopField, add: func(fn ValidationFn) {
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			elems, _ := get(obj)
 			if !whenFn(ctx, elems) {
