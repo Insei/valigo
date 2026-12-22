@@ -20,7 +20,7 @@ type Comment struct {
 }
 
 b.Field(&c.ID).As(vuuid.Of).Required()
-b.Field(&c.ParentID).As(vuuid.Of).Custom(notDeleted) // a nil ParentID is skipped
+b.Field(&c.ParentID).Custom(notDeleted) // a nil ParentID is skipped
 b.Slice(&c.Mentions).As(vuuid.Slice).MaxLen(10).AnyOf(allowed...)
 ```
 

@@ -22,10 +22,10 @@ The built-in rules of every type.
 
 | Page | What's inside |
 |---|---|
-| [Strings](strings.md) | `str.Of`: lengths, `AnyOf`, substrings, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `Datetime`, ISO codes, `CreditCard`, `Trim` |
-| [Numbers](numbers.md) | `num.Of`, `num.Ptr`: `Required`, `Min`, `Max`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude` |
-| [Time](time.md) | `timex.Of`: `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture` |
-| [Comparable values](values.md) | `eq.Of`, `eq.Ptr`, `eq.Slice`: enums, bools — `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `Unique` |
+| [Strings](strings.md) | `valigo.String`: lengths, `AnyOf`, substrings, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `Datetime`, ISO codes, `CreditCard`, `Trim` |
+| [Numbers](numbers.md) | `valigo.Number`, `valigo.NumberPtr`: `Required`, `Min`, `Max`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude` |
+| [Time](time.md) | `valigo.Time`: `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture` |
+| [Comparable values](values.md) | `valigo.Comparable`, `valigo.ComparablePtr`, `eq.Slice`: enums, bools — `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `Unique` |
 | [UUID](uuid.md) | `uuid.Of` of the separate module: `Required`, `AnyOf` |
 | [Slices](slices.md) | `Slice` and the slice conversions: length rules, `Each` for the elements |
 | [Maps](maps.md) | `Map`: length rules, `EachKey` and `EachValue` with conversions |

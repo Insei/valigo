@@ -1,6 +1,6 @@
 # valigo
 
-**valigo** is a validation library for Go structs. Rules are configured once, in code, by pointers to the fields of a model: `b.Field(&u.Name).As(str.Of).Required().MaxLen(64)`. The compiler checks that a rule fits the field type and that its arguments have the field type, the validation itself doesn't allocate on valid objects, and error messages are translated.
+**valigo** is a validation library for Go structs. Rules are configured once, in code, by pointers to the fields of a model: `b.Field(&u.Name).As(valigo.String).Required().MaxLen(64)`. The compiler checks that a rule fits the field type and that its arguments have the field type, the validation itself doesn't allocate on valid objects, and error messages are translated.
 
 !!! tip "One-line ideology"
     *Rules are Go code next to the struct, not strings in tags: a typo or a wrong type doesn't compile.*
@@ -24,7 +24,6 @@ import (
 	"regexp"
 
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/num"
 	"github.com/insei/valigo/rules/str"
 )
 
@@ -39,10 +38,10 @@ type User struct {
 func main() {
 	v := valigo.New()
 	valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-		b.Field(&u.Name).As(str.Of).Trim().Required().MaxLen(64)
-		b.Field(&u.Email).As(str.Of).Required().Email()
-		b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120)
-		b.Field(&u.Phone).As(str.Of).Regexp(regexp.MustCompile(`^\+\d{10,15}$`)) // a nil phone is skipped
+		b.Field(&u.Name).As(valigo.String).Trim().Required().MaxLen(64)
+		b.Field(&u.Email).As(valigo.String).Required().Email()
+		b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
+		b.Field(&u.Phone).As(valigo.String).Regexp(regexp.MustCompile(`^\+\d{10,15}$`)) // a nil phone is skipped
 		b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) {
 			tag.Trim().Required().MaxLen(16)
 		})

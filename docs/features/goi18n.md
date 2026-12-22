@@ -23,7 +23,6 @@ import (
 
 	"github.com/insei/valigo"
 	"github.com/insei/valigo/integrations/goi18n"
-	"github.com/insei/valigo/rules/str"
 	"github.com/insei/valigo/translator"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 	"golang.org/x/text/language"
@@ -47,8 +46,8 @@ func main() {
 	tr := translator.New(translator.WithSources(goi18n.Source(bundle), translator.Embedded()))
 	v := valigo.New(valigo.WithTranslator(tr))
 	valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-		b.Field(&s.Name).As(str.Of).MaxRunes(3)
-		b.Field(&s.Email).As(str.Of).Email()
+		b.Field(&s.Name).As(valigo.String).MaxRunes(3)
+		b.Field(&s.Email).As(valigo.String).Email()
 	})
 
 	ctx := translator.ContextWithLanguages(context.Background(), "ru")

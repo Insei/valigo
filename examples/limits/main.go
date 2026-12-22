@@ -11,8 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/num"
-	"github.com/insei/valigo/rules/str"
 	"github.com/insei/valigo/shared"
 )
 
@@ -70,7 +68,7 @@ type Post struct {
 func NewValidator(store *Store) *valigo.Validator {
 	v := valigo.New()
 	valigo.Configure[Post](v, func(b valigo.Configurator[Post], p *Post) {
-		b.Field(&p.Title).As(str.Of).Trim().Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, title string) []shared.Error {
+		b.Field(&p.Title).As(valigo.String).Trim().Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, title string) []shared.Error {
 			if maxLen := store.MaxTitle(planOf(ctx)); utf8.RuneCountInString(title) > maxLen {
 				// the built-in key and code: the message is translated with plural forms, clients get string.max_runes
 				msg := shared.M("string.max_runes", "validation:string:Cannot be longer than %d characters", shared.P("max", maxLen))
@@ -87,7 +85,7 @@ func NewValidator(store *Store) *valigo.Validator {
 		})
 		// the rules of the priority are enabled by a feature flag
 		priority := b.When(func(context.Context, *Post) bool { return store.Enabled("priorities") })
-		priority.Field(&p.Priority).As(num.Of).AnyOfInterval(1, 5)
+		priority.Field(&p.Priority).As(valigo.Number).AnyOfInterval(1, 5)
 	})
 	return v
 }

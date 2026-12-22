@@ -13,15 +13,15 @@ localized, machine-readable errors. Validation plans are written in Go next to t
 **[GoValidBench: best median ns/op in 51 of 55 workloads shared by all five Go libraries →](https://insei.github.io/valigo/latest/benchmarks/)**
 
 ```go
-b.Field(&u.Email).As(str.Of).Required().Email()
-b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120) // the arguments are int: Max("120") doesn't compile
-b.Field(&u.Name).As(num.Of)                       // doesn't compile: string does not satisfy num.Number
+b.Field(&u.Email).As(valigo.String).Required().Email()
+b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120) // the arguments are int: Max("120") doesn't compile
+b.Field(&u.Name).As(valigo.Number)                       // doesn't compile: string does not satisfy num.Number
 ```
 
 # Why valigo?
 
 - **Compiler-checked rules.** Field pointers and generic conversions catch wrong fields and rule arguments at build time, instead of leaving tag mistakes to runtime.
-- **Predictable performance.** Accessors and execution plans are built once: a valid object costs 0 B/op and 0 allocs/op. Choose collect-all or first-failure, and opt into per-struct parallelism for heavy independent rules.
+- **Predictable performance.** Accessors and execution plans are built once: a valid object costs 0 B/op and 0 allocs/op. Collect every error, stop at the first failure or stop only the remaining rules of a failed field.
 - **Custom rules without registration.** Add `Custom` directly to a field or the whole struct, with typed values, request context and the same translated, coded errors as built-in rules. No interfaces or tag registration are needed.
 - **Errors ready for an API.** Every error has a translated message, location, value and stable `Code` by default. Select typed, plain or structured fields with `WithErrorFields`, including named `Params` when needed; RFC 9457 problem details and JSON Schema/OpenAPI export are included.
 - **Easy to adopt and extend.** Mix code rules with existing go-playground/validator tags, integrate with gin, echo or huma, and add rules for domain types without changing the core.
@@ -61,14 +61,14 @@ type User struct {
 
 v := valigo.New()
 valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-	b.Field(&u.Name).As(str.Of).Trim().Required().MaxRunes(64)
-	b.Field(&u.Email).As(str.Of).Required().Email()
-	b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120)
-	b.Field(&u.Phone).As(str.Of).E164() // a nil phone is skipped
+	b.Field(&u.Name).As(valigo.String).Trim().Required().MaxRunes(64)
+	b.Field(&u.Email).As(valigo.String).Required().Email()
+	b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
+	b.Field(&u.Phone).As(valigo.String).E164() // a nil phone is skipped
 	b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) {
 		tag.Trim().Required().MaxLen(16)
 	})
-	b.Field(&u.EndsAt).As(timex.Of).AfterField(&u.StartsAt) // a rule on another field
+	b.Field(&u.EndsAt).As(valigo.Time).AfterField(&u.StartsAt) // a rule on another field
 	b.Custom(func(ctx context.Context, h shared.StructCustomHelper, u *User) []shared.Error {
 		if u.Name == "admin" {
 			return []shared.Error{h.ErrorT(ctx, &u.Name, u.Name, "This name is reserved")}
@@ -85,15 +85,14 @@ errs := v.ValidateTyped(ctx, &User{Name: "  Ann  ", Email: "ann.example.com", Ag
 
 # Rules
 
-The configurator has `Field`, `Slice` and `Map` for the fields, `As` converts them to the configurators of their types,
-and a conversion that doesn't fit the field doesn't compile:
+The configurator has `Field`, `Slice` and `Map` for the fields. The root `valigo` package is a catalog of built-in core conversions, so an IDE can suggest them after `valigo.`. `As` applies a conversion, and a conversion that doesn't fit the field doesn't compile:
 
 | Conversion | Fields | Rules |
 |---|---|---|
-| `str.Of` | `string`, `*string`, named strings | `Required`, lengths in bytes and runes, `AnyOf`, `Prefix`, `Suffix`, `Contains`, `Excludes`, `Alpha`, `Digits`, `Numeric`, `Hexadecimal`, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `HexColor`, `Datetime`, `CountryCode`, `CurrencyCode`, `CreditCard`, `Trim`... |
-| `num.Of`, `num.Ptr` | integers, floats, named numbers, pointers to them | `Required`, `Min`, `Max`, `GreaterThan`, `LessThan`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude` |
-| `timex.Of` | `time.Time`, `*time.Time` | `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture` |
-| `eq.Of`, `eq.Ptr` | any `comparable`: enums, bools | `Required`, `OneOf`, `NotOneOf`, `Equal`, `NotEqual` |
+| `valigo.String` | `string`, `*string`, named strings | `Required`, lengths in bytes and runes, `AnyOf`, `Prefix`, `Suffix`, `Contains`, `Excludes`, `Alpha`, `Digits`, `Numeric`, `Hexadecimal`, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `HexColor`, `Datetime`, `CountryCode`, `CurrencyCode`, `CreditCard`, `Trim`... |
+| `valigo.Number`, `valigo.NumberPtr` | integers, floats, named numbers, pointers to them | `Required`, `Min`, `Max`, `GreaterThan`, `LessThan`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude` |
+| `valigo.Time` | `time.Time`, `*time.Time` | `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture` |
+| `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable`: enums, bools | `Required`, `OneOf`, `NotOneOf`, `Equal`, `NotEqual` |
 | `vuuid.Of` | `uuid.UUID`, `*uuid.UUID`, the separate module `github.com/insei/valigo/rules/uuid` | `Required`, `AnyOf` |
 | `str.Slice`, `num.Slice`, `timex.Slice`, `eq.Slice`, `vuuid.Slice` | slices, also of pointers | `Required`, `MinLen`, `MaxLen`, `Each` for the elements, `Unique` |
 | `b.Map(&m.X)` | maps | `Required`, `MinLen`, `MaxLen`, `EachKey`, `EachValue` |

@@ -7,7 +7,7 @@ import (
 	"unsafe"
 )
 
-// As converts the field to a typed configurator by conv, e.g. f.As(str.Of) or f.As(num.Ptr).
+// As converts the field to a typed configurator by conv, e.g. f.As(valigo.String) or f.As(valigo.NumberPtr).
 // conv is a function with the type constraint of the values it supports,
 // so a conversion that doesn't fit the field type doesn't compile.
 func (f *Field[T]) As[R any](conv func(f *Field[T]) R) R {

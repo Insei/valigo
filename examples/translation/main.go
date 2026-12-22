@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/num"
 	"github.com/insei/valigo/rules/str"
 	vuuid "github.com/insei/valigo/rules/uuid"
 	"github.com/insei/valigo/translator"
@@ -49,19 +48,19 @@ func main() {
 	v := manualValidatorSettings() //v := valigo.New()
 	allowedClientID := uuid.New()
 	valigo.Configure[Sender](v, func(builder valigo.Configurator[Sender], obj *Sender) {
-		builder.Field(&obj.Int).As(num.Of).AnyOf(2)
-		builder.Field(&obj.Type).As(str.Of).When(func(ctx context.Context, value string) bool {
+		builder.Field(&obj.Int).As(valigo.Number).AnyOf(2)
+		builder.Field(&obj.Type).As(valigo.String).When(func(ctx context.Context, value string) bool {
 			return true
 		}).Trim()
-		builder.Field(&obj.Description).As(str.Of).When(func(ctx context.Context, value string) bool {
+		builder.Field(&obj.Description).As(valigo.String).When(func(ctx context.Context, value string) bool {
 			return true
 		}).Trim()
-		builder.Field(&obj.SMTPHost).As(str.Of).Trim().
+		builder.Field(&obj.SMTPHost).As(valigo.String).Trim().
 			Regexp(regexp.MustCompile("^[a-zA-Z0-9.]+$"), str.WithRegexpLocaleKey(customRegexpLocaleKey))
 		builder.Field(&obj.Id).As(vuuid.Of).When(func(ctx context.Context, value uuid.UUID) bool {
 			return true
 		}).AnyOf(uuid.Nil)
-		builder.Field(&obj.Email).As(str.Of).Email()
+		builder.Field(&obj.Email).As(valigo.String).Email()
 		builder.Slice(&obj.Emails).As(str.Slice).Email()
 		builder.Slice(&obj.Templates).As(str.Slice).Trim().
 			Regexp(regexp.MustCompile("^[a-zA-Z0-9.]+$"), str.WithRegexpLocaleKey(customRegexpLocaleKey))
