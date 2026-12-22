@@ -25,7 +25,7 @@ type Field[T any] struct {
 	field  fmap.Field
 	h      Helper
 	fields Fields
-	add    func(fn checkFn[T])
+	add    func(instruction checkInstruction[T])
 	// root registers validation functions of the struct field itself, nil for the fields derived by When,
 	// conversions and for slice elements
 	root func(fn ValidationFn)
@@ -66,13 +66,9 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 
 // CheckMsg adds a rule that fails with msg when ok returns false. Absent values are skipped.
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
-	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-		if v == nil || ok(*v) {
-			return errs
-		}
-		return append(errs, plan.build(ctx, v))
-	})
+	f.add(checkInstruction[T]{plan: newErrorPlan[T](f.h, f.field, msg), predicate: func(_ context.Context, _ Helper, _ any, v *T) bool {
+		return v == nil || ok(*v)
+	}})
 	return f
 }
 
@@ -84,13 +80,9 @@ func (f *Field[T]) Required(ok func(v T) bool, localeKey string) *Field[T] {
 
 // RequiredMsg adds a rule that fails with msg when the value is absent or ok returns false.
 func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
-	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-		if v != nil && ok(*v) {
-			return errs
-		}
-		return append(errs, plan.build(ctx, v))
-	})
+	f.add(checkInstruction[T]{plan: newErrorPlan[T](f.h, f.field, msg), predicate: func(_ context.Context, _ Helper, _ any, v *T) bool {
+		return v != nil && ok(*v)
+	}})
 	return f
 }
 
@@ -99,24 +91,24 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 	if f.schema.modified != nil {
 		*f.schema.modified = true
 	}
-	f.add(func(_ context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
+	f.add(checkInstruction[T]{run: func(_ context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
 		if v != nil {
 			fn(v)
 		}
 		return errs
-	})
+	}})
 	return f
 }
 
 // Custom adds a user defined rule. Absent values are skipped.
 func (f *Field[T]) Custom(fn func(ctx context.Context, h *FieldCustomHelper, value T) []Error) *Field[T] {
 	customHelper := NewFieldCustomHelper(f.field, f.h)
-	f.add(func(ctx context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
+	f.add(checkInstruction[T]{run: func(ctx context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
 		if v == nil {
 			return errs
 		}
 		return append(errs, fn(ctx, customHelper, *v)...)
-	})
+	}})
 	return f
 }
 
@@ -136,15 +128,13 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 	msg = msg.with("field", f.h.FieldLocation(otherField))
 	plan := newErrorPlan[T](f.h, field, msg)
 	get := valueGetter[U](otherField)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(checkInstruction[T]{plan: plan, predicate: func(_ context.Context, _ Helper, obj any, v *T) bool {
 		if v == nil {
-			return errs
+			return true
 		}
-		if o := get(obj); o == nil || ok(*v, *o) {
-			return errs
-		}
-		return append(errs, plan.build(ctx, v))
-	})
+		o := get(obj)
+		return o == nil || ok(*v, *o)
+	}})
 	return f
 }
 
@@ -155,13 +145,8 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 		return f
 	}
 	add := f.add
-	return &Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(fn checkFn[T]) {
-		add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-			if v == nil || !cond(ctx, *v) {
-				return errs
-			}
-			return fn(ctx, h, obj, v, errs)
-		})
+	return &Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(instruction checkInstruction[T]) {
+		add(instruction.when(cond))
 	}}
 }
 
@@ -171,19 +156,17 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 // and the next ones are skipped after one passes. A value that passes the first alternative is checked without
 // allocations; the errors of the failed alternatives are built and dropped, so the next alternatives allocate them.
 func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
-	alts := make([][]checkFn[T], len(alternatives))
+	alts := make([][]checkInstruction[T], len(alternatives))
 	for i, configure := range alternatives {
-		configure(&Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(fn checkFn[T]) {
-			alts[i] = append(alts[i], fn)
+		configure(&Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(instruction checkInstruction[T]) {
+			alts[i] = append(alts[i], instruction)
 		}})
 	}
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(checkInstruction[T]{run: func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 		n, first := len(errs), len(errs)
-		for i, checks := range alts {
+		for i, instructions := range alts {
 			start := len(errs)
-			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
-			}
+			errs = runInstructions(instructions, ctx, h, obj, v, errs)
 			if len(errs) == start {
 				clear(errs[n:start])
 				return errs[:n]
@@ -196,7 +179,7 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 			errs = errs[:start]
 		}
 		return errs[:first]
-	})
+	}})
 	return f
 }
 
@@ -209,19 +192,15 @@ func Getter[T any](field fmap.Field) func(obj any) *T {
 
 // fieldSource applies checks to the struct field value read by get.
 // All checks of the field are registered as a single validation function, so the value is read once.
-func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn checkFn[T]) {
-	var checks []checkFn[T]
-	return func(fn checkFn[T]) {
-		checks = append(checks, fn)
-		if len(checks) > 1 {
+func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(instruction checkInstruction[T]) {
+	var instructions []checkInstruction[T]
+	return func(instruction checkInstruction[T]) {
+		instructions = append(instructions, instruction)
+		if len(instructions) > 1 {
 			return
 		}
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			v := get(obj)
-			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
-			}
-			return errs
+			return runInstructions(instructions, ctx, h, obj, get(obj), errs)
 		})
 	}
 }

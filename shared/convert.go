@@ -25,14 +25,33 @@ func (s *SliceFieldConfigurator[E]) As[R any](conv func(s *SliceFieldConfigurato
 // Use it in conversions of pointer fields, e.g. num.Ptr is num.Of of the dereferenced field.
 func Deref[T any](f *Field[*T]) *Field[T] {
 	add := f.add
-	return &Field[T]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(fn checkFn[T]) {
-		add(func(ctx context.Context, h Helper, obj any, v **T, errs []Error) []Error {
-			var p *T
-			if v != nil {
-				p = *v
+	return &Field[T]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(instruction checkInstruction[T]) {
+		converted := checkInstruction[*T]{}
+		converted.plan = errorPlan[*T]{build: func(ctx context.Context, v **T) Error {
+			if v == nil {
+				return instruction.plan.build(ctx, nil)
 			}
-			return fn(ctx, h, obj, p, errs)
-		})
+			return instruction.plan.build(ctx, *v)
+		}}
+		if instruction.predicate != nil {
+			predicate := instruction.predicate
+			converted.predicate = func(ctx context.Context, h Helper, obj any, v **T) bool {
+				if v == nil {
+					return predicate(ctx, h, obj, nil)
+				}
+				return predicate(ctx, h, obj, *v)
+			}
+		} else {
+			run := instruction.run
+			converted.run = func(ctx context.Context, h Helper, obj any, v **T, errs []Error) []Error {
+				var p *T
+				if v != nil {
+					p = *v
+				}
+				return run(ctx, h, obj, p, errs)
+			}
+		}
+		add(converted)
 	}}
 }
 
@@ -44,10 +63,23 @@ func Retype[T, U any](f *Field[T]) *Field[U] {
 	}
 	mustLayout[U](f.field, reflect.TypeFor[T]())
 	add := f.add
-	return &Field[U]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(fn checkFn[U]) {
-		add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-			return fn(ctx, h, obj, (*U)(unsafe.Pointer(v)), errs)
-		})
+	return &Field[U]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(instruction checkInstruction[U]) {
+		converted := checkInstruction[T]{}
+		converted.plan = errorPlan[T]{build: func(ctx context.Context, v *T) Error {
+			return instruction.plan.build(ctx, (*U)(unsafe.Pointer(v)))
+		}}
+		if instruction.predicate != nil {
+			predicate := instruction.predicate
+			converted.predicate = func(ctx context.Context, h Helper, obj any, v *T) bool {
+				return predicate(ctx, h, obj, (*U)(unsafe.Pointer(v)))
+			}
+		} else {
+			run := instruction.run
+			converted.run = func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+				return run(ctx, h, obj, (*U)(unsafe.Pointer(v)), errs)
+			}
+		}
+		add(converted)
 	}}
 }
 
