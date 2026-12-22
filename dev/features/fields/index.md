@@ -34,7 +34,7 @@ import (
     "time"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
+    "github.com/insei/valigo/shared"
 )
 
 type Auction struct {
@@ -50,7 +50,7 @@ func main() {
     v := valigo.New()
     valigo.Configure[Auction](v, func(b valigo.Configurator[Auction], a *Auction) {
         b.Field(&a.EndsAt).As(valigo.Time).AfterField(&a.StartsAt)
-        b.Slice(&a.Bids).As(num.Slice).Each(func(bid *num.BaseConfigurator[int]) { bid.MinField(&a.MinBid) })
+        b.Slice(&a.Bids).Each(func(bid *shared.Field[int]) { bid.As(valigo.Number).MinField(&a.MinBid) })
         b.Field(&a.Repeat).As(valigo.String).EqualField(&a.Password)
     })
 

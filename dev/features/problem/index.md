@@ -34,7 +34,7 @@ import (
     "github.com/insei/fmap/v3"
     "github.com/insei/valigo"
     "github.com/insei/valigo/problem"
-    "github.com/insei/valigo/rules/str"
+    "github.com/insei/valigo/shared"
     "github.com/insei/valigo/translator"
 )
 
@@ -50,7 +50,7 @@ func main() {
     )
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
         b.Field(&s.Email).As(valigo.String).Required().Email()
-        b.Slice(&s.Tags).As(str.Slice).MaxLen(2).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
+        b.Slice(&s.Tags).MaxLen(2).Each(func(tag *shared.Field[string]) { tag.As(valigo.String).Alphanumeric() })
     })
 
     handler := translator.NewAcceptLanguageMiddleware()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

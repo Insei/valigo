@@ -4,6 +4,8 @@
 
 The root package now catalogs built-in conversions: `b.Field(&m.Name).As(valigo.String)`, `valigo.Number`, `valigo.Time`, `valigo.Comparable` and `valigo.UUID`. An IDE can suggest the available conversions after `valigo.`.
 
+The specialized `str.Slice`, `num.Slice` and `timex.Slice` conversions are removed. Use the base `Slice` with `Each` and convert every element with the root catalog. `eq.Slice` remains because it also provides `Unique` and `OneOf` for all elements.
+
 UUID rules are generic over named `[16]byte` types and are included in the core module without a dependency on a UUID package. Use `valigo.UUID` for values and `valigo.UUIDPtr` for pointers. At the low level, `uuid.Of` handles values and `uuid.Ptr` handles pointers. The specialized `uuid.Slice` conversion is removed: use the base `Slice` with `Each` and convert its elements with `valigo.UUID` or `valigo.UUIDPtr`.
 
 # Upgrading from v0.0.x
@@ -19,7 +21,7 @@ Rules are still configured by pointers to the fields of the model, but the confi
 | `b.Number(&u.Age)`                                                                 | `b.Field(&u.Age).As(valigo.Number)`                                                                                            |
 | `b.Number(&u.Score)` for `*int`                                                    | `b.Field(&u.Score).As(valigo.NumberPtr)`                                                                                       |
 | `b.UUID(&u.ID)`                                                                    | `b.Field(&u.ID).As(valigo.UUID)`; for a pointer use `valigo.UUIDPtr`                                                           |
-| `b.StringSlice(&u.Tags)`                                                           | `b.Slice(&u.Tags).As(str.Slice)`, for `*[]string`: `b.Field(&u.Tags).As(shared.SlicePtr).As(str.Slice)`                        |
+| `b.StringSlice(&u.Tags)`                                                           | `b.Slice(&u.Tags)` with `Each` and `valigo.String`; for `*[]string` convert the field first with `shared.SlicePtr`             |
 | `b.UUIDSlice(&u.IDs)`                                                              | `b.Slice(&u.IDs)` with `Each`, converting every element by `valigo.UUID` or `valigo.UUIDPtr`                                   |
 | `b.Slice(any)` with `Custom(func(ctx, h, value []*any) ...)`                       | `b.Slice(&u.Items)` with `Custom(func(ctx, h, value shared.Elems[E]) ...)` and `Each`                                          |
 | `Configurator[T]` is an interface                                                  | a struct with generic methods, the signature of the `Configure` function is the same                                           |

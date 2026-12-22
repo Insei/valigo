@@ -25,7 +25,7 @@ import (
     "regexp"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
+    "github.com/insei/valigo/shared"
 )
 
 type User struct {
@@ -43,8 +43,8 @@ func main() {
         b.Field(&u.Email).As(valigo.String).Required().Email()
         b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
         b.Field(&u.Phone).As(valigo.String).Regexp(regexp.MustCompile(`^\+\d{10,15}$`)) // a nil phone is skipped
-        b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) {
-            tag.Trim().Required().MaxLen(16)
+        b.Slice(&u.Tags).MaxLen(5).Each(func(tag *shared.Field[string]) {
+            tag.As(valigo.String).Trim().Required().MaxLen(16)
         })
     })
 

@@ -17,7 +17,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -37,7 +36,7 @@ func main() {
     valigo.Configure[Order](v, func(b valigo.Configurator[Order], o *Order) {
         b.Field(&o.Comment).As(valigo.String).MaxLen(200)
         b.Field(&o.Discount).As(valigo.NumberPtr).AnyOfInterval(1, 50)
-        b.Field(&o.Coupons).As(shared.SlicePtr).As(str.Slice).MaxLen(3)
+        b.Field(&o.Coupons).As(shared.SlicePtr).MaxLen(3)
         b.Field(&o.Delivery.City).As(valigo.String).Required()
     })
 
@@ -66,7 +65,7 @@ What `Required` checks depends on the type:
 | `valigo.Number`                 | zero                                             |
 | `valigo.NumberPtr`              | absent value; zero is a valid value of a pointer |
 | `valigo.UUID`, `valigo.UUIDPtr` | absent value, an identifier with all zero bytes  |
-| `Slice`, `str.Slice`            | absent slice, empty slice                        |
+| `Slice`                         | absent slice, empty slice                        |
 
 Nil slices of value fields (`[]string(nil)`) are present and empty: length rules check them, `Each` has nothing to check.
 

@@ -1791,7 +1791,7 @@
 <p><code>As</code> converts a base configurator to the configurator of its type. The root <code>valigo</code> package is the catalog of built-in conversions, so an IDE can suggest them after <code>valigo.</code>. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.</p>
 <div class="language-go highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Name</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">String</span><span class="p">).</span><span class="nx">Required</span><span class="p">()</span><span class="w">     </span><span class="c1">// string</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Discount</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">NumberPtr</span><span class="p">).</span><span class="nx">Max</span><span class="p">(</span><span class="mi">50</span><span class="p">)</span><span class="w"> </span><span class="c1">// *int</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Slice</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Tags</span><span class="p">).</span><span class="nx">MaxLen</span><span class="p">(</span><span class="mi">5</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">str</span><span class="p">.</span><span class="nx">Slice</span><span class="p">).</span><span class="nx">Email</span><span class="p">()</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Slice</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Tags</span><span class="p">).</span><span class="nx">MaxLen</span><span class="p">(</span><span class="mi">5</span><span class="p">).</span><span class="nx">Each</span><span class="p">(</span><span class="kd">func</span><span class="p">(</span><span class="nx">tag</span><span class="w"> </span><span class="o">*</span><span class="nx">shared</span><span class="p">.</span><span class="nx">Field</span><span class="p">[</span><span class="kt">string</span><span class="p">])</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">tag</span><span class="p">.</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">String</span><span class="p">).</span><span class="nx">Email</span><span class="p">()</span><span class="w"> </span><span class="p">})</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Age</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">String</span><span class="p">)</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1">// int does not satisfy ~string | *string (int missing in ~string | *string)</span>
@@ -1835,21 +1835,6 @@
 <td><code>valigo.UUID</code>, <code>valigo.UUIDPtr</code></td>
 <td>named types based on <code>[16]byte</code> and pointers to them</td>
 <td><a href="../uuid/">UUID and 128-bit identifiers</a></td>
-</tr>
-<tr>
-<td><code>str.Slice</code></td>
-<td><code>Slice</code> of strings, <code>*string</code> or named strings</td>
-<td><a href="../slices/">slices</a> with the string rules of elements</td>
-</tr>
-<tr>
-<td><code>num.Slice</code></td>
-<td><code>Slice</code> of numbers</td>
-<td><a href="../slices/">slices</a> with the number rules of elements</td>
-</tr>
-<tr>
-<td><code>timex.Slice</code></td>
-<td><code>Slice</code> of <code>time.Time</code>, <code>*time.Time</code></td>
-<td><a href="../slices/">slices</a> with the time rules of elements</td>
 </tr>
 <tr>
 <td><code>eq.Slice</code></td>
@@ -1905,7 +1890,7 @@
 <li><code>shared.Deref</code> converts the rules of <code>*T</code> to the rules of <code>T</code>, a nil pointer is absent;</li>
 <li><code>shared.Retype</code> converts the rules of <code>T</code> to the rules of <code>U</code> with the same memory layout, e.g. of a named type;</li>
 <li><code>shared.RetypeSlice</code> does the same for a slice configurator, also for the elements stored by pointer;</li>
-<li><code>shared.SliceRules</code> gives <code>Required</code>, <code>MinLen</code>, <code>MaxLen</code>, <code>Custom</code> and <code>When</code> of the slice to your slice configurator, see the source of <code>str.Slice</code>;</li>
+<li><code>shared.SliceRules</code> gives <code>Required</code>, <code>MinLen</code>, <code>MaxLen</code>, <code>Custom</code> and <code>When</code> of the slice to your slice configurator, see the source of <code>eq.Slice</code>;</li>
 <li><code>CheckMsg</code> and <code>RequiredMsg</code> take a message of <code>shared.M</code> with a stable <a href="../errors/#codes-for-clients">code</a> and named parameters: <code>c.f.CheckMsg(ok, shared.M("time.after", key, shared.P("time", t)))</code>.</li>
 </ul>
 <p>A configurator of <code>time.Time</code> (the built-in one is <a href="../time/"><code>timex</code></a>, this one shows how it's made):</p>

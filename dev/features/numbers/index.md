@@ -24,7 +24,7 @@ b.Field(&p.Stock).As(valigo.Number).Max(limit) // doesn't compile: int32 isn't i
 b.Field(&p.Discount).As(valigo.Number)         // doesn't compile: *uint8 isn't a number, use valigo.NumberPtr
 ```
 
-Slices of numbers are converted by `num.Slice`: `b.Slice(&p.Sizes).As(num.Slice).Each(func(e *num.BaseConfigurator[int]) { e.Min(1) })`, see [Slices](https://insei.github.io/valigo/dev/features/slices/index.md).
+For slices of numbers, use the base `Each`: `b.Slice(&p.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })`, see [Slices](https://insei.github.io/valigo/dev/features/slices/index.md).
 
 ## Rules
 

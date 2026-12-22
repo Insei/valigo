@@ -1,17 +1,17 @@
 # Slices
 
-`b.Slice(&m.X)` returns the configurator of a `[]E` field with the rules of the slice itself. `As` converts it to a typed slice configurator, the rules of the slice stay available after the conversion:
+`b.Slice(&m.X)` returns the configurator of a `[]E` field with the rules of the slice itself. `Each` exposes every element as `*shared.Field[E]`, where `As` applies the converter of its type:
 
-| Configurator                        | Elements                           | Rules on elements                                                                                                                                                                                       |
-| ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `b.Slice(&m.X)`                     | any `E`                            | `Each` with `*shared.Field[E]`: `Check`, `Required`, `Modify`, `Custom`, `When`, and `As` to convert the element                                                                                        |
-| `.As(str.Slice)`                    | `string`, `*string`, named strings | `Each` with the [string configurator](https://insei.github.io/valigo/dev/features/strings/index.md), `Trim`, `Regexp`, `Email`                                                                          |
-| `.As(num.Slice)`                    | numbers and named numbers          | `Each` with the [number configurator](https://insei.github.io/valigo/dev/features/numbers/index.md)                                                                                                     |
-| `.As(timex.Slice)`, `.As(eq.Slice)` | times, comparable values           | `Each` with the [time](https://insei.github.io/valigo/dev/features/time/index.md) and the [equality](https://insei.github.io/valigo/dev/features/values/index.md) configurators, `Unique` of `eq.Slice` |
+| Configurator    | Elements          | Rules on elements                                                                                                     |
+| --------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `b.Slice(&m.X)` | any `E`           | `Each` with `*shared.Field[E]`: `Check`, `Required`, `Modify`, `Custom`, `When`, and `As` to convert the element      |
+| `.As(eq.Slice)` | comparable values | [equality rules](https://insei.github.io/valigo/dev/features/values/index.md), `Unique` and `OneOf` for every element |
+
+Strings, numbers and times use the base `Each` with `valigo.String`, `valigo.Number` or `valigo.Time`; no specialized slice conversion is needed.
 
 UUID and other 128-bit identifiers use the base `Each`: convert an element with `valigo.UUID` or `valigo.UUIDPtr` to apply their [rules](https://insei.github.io/valigo/dev/features/uuid/index.md).
 
-A pointer to a slice, `*[]E`, is converted from its field: `b.Field(&m.Tags).As(shared.SlicePtr).As(str.Slice)`, a nil pointer is [absent](https://insei.github.io/valigo/dev/features/absent/index.md).
+A pointer to a slice, `*[]E`, is converted from its field: `b.Field(&m.Tags).As(shared.SlicePtr)`, a nil pointer is [absent](https://insei.github.io/valigo/dev/features/absent/index.md).
 
 ## The slice and its elements
 
@@ -24,7 +24,7 @@ The rules of the configurator check **the slice itself**, the rules inside `Each
 | `MaxLen(n)`  | the slice has more than `n` elements | Cannot contain more than %d elements      |
 | `Each(fn)`   | —                                    | `fn` configures the rules of the elements |
 
-`Trim`, `Regexp` and `Email` of `str.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
+Rules such as `Trim`, `Regexp` and `Email` are applied inside `Each`. Any element of `b.Slice` can be converted: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
 
 ```go
 package main
@@ -35,7 +35,6 @@ import (
 
     "github.com/google/uuid"
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -48,8 +47,8 @@ type Post struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Post](v, func(b valigo.Configurator[Post], p *Post) {
-        b.Slice(&p.Tags).As(str.Slice).Required().MaxLen(3).Each(func(tag *str.BaseConfigurator) {
-            tag.Trim().Required().MaxLen(10)
+        b.Slice(&p.Tags).Required().MaxLen(3).Each(func(tag *shared.Field[string]) {
+            tag.As(valigo.String).Trim().Required().MaxLen(10)
         })
         b.Slice(&p.Editors).Each(func(id *shared.Field[*uuid.UUID]) {
             id.As(valigo.UUIDPtr).Required()
