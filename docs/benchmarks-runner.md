@@ -33,11 +33,11 @@ The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute
 
 Temporary AEZA read and delete failures are retried. If an SSH key creation response is lost, the provisioner looks up the key by its unique name before retrying, and removes any such key when provisioning fails.
 
-## Fixed Proxmox runner
+## Dedicated performance benchmark runner
 
-The `Proxmox benchmarks` workflow runs the same suite on a persistent self-hosted runner with reserved physical CPUs and a fixed CPU frequency. It supports the same `valigo_version` input and produces the same artifacts and result PRs. It does not provision or delete infrastructure and has a 90-minute benchmark timeout.
+The `Performance benchmarks` workflow runs the same suite on a persistent self-hosted runner with reserved physical CPUs and a fixed CPU frequency. It supports the same `valigo_version` input and produces the same artifacts and result PRs. It does not provision or delete infrastructure and has a 90-minute benchmark timeout.
 
-The runner uses the `valigo-proxmox-bench` label and must have Go, Node.js and the benchmark dependencies installed before the workflow is started. Only the trusted `main` branch is checked out, and only manual runs are accepted. The runner's registration and benchmark jobs must remain restricted to this repository and workflow.
+The runner uses the `valigo-performance-bench` label and must have Go, Node.js and the benchmark dependencies installed before the workflow is started. Only the trusted `main` branch is checked out, and only manual runs are accepted. The runner's registration and benchmark jobs must remain restricted to this repository and workflow.
 
 ## Local checks
 
