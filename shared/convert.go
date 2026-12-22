@@ -28,13 +28,13 @@ func Deref[T any](f *Field[*T]) *Field[T] {
 	return &Field[T]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(factory checkFactory[T]) {
 		add(func(next checkFn[*T]) checkFn[*T] {
 			inner := factory(checkTerminal[T])
-			return func(ctx context.Context, h Helper, obj any, v **T, errs []Error) []Error {
+			return func(ctx context.Context, obj any, v **T, errs []Error) []Error {
 				var p *T
 				if v != nil {
 					p = *v
 				}
-				errs = inner(ctx, h, obj, p, errs)
-				return next(ctx, h, obj, v, errs)
+				errs = inner(ctx, obj, p, errs)
+				return next(ctx, obj, v, errs)
 			}
 		})
 	}}
@@ -51,9 +51,9 @@ func Retype[T, U any](f *Field[T]) *Field[U] {
 	return &Field[U]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(factory checkFactory[U]) {
 		add(func(next checkFn[T]) checkFn[T] {
 			inner := factory(checkTerminal[U])
-			return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-				errs = inner(ctx, h, obj, (*U)(unsafe.Pointer(v)), errs)
-				return next(ctx, h, obj, v, errs)
+			return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
+				errs = inner(ctx, obj, (*U)(unsafe.Pointer(v)), errs)
+				return next(ctx, obj, v, errs)
 			}
 		})
 	}}

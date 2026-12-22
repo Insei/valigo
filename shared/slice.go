@@ -107,7 +107,7 @@ func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], b
 			elems, _ := get(obj)
 			for i := range elems.n {
 				n := len(errs)
-				errs = head(ctx, h, obj, elems.At(i), errs)
+				errs = head(ctx, obj, elems.At(i), errs)
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + strconv.Itoa(i) + "]"
 				}

@@ -14,11 +14,11 @@ type ValidationFn func(ctx context.Context, h Helper, obj any, errs []Error) []E
 
 // checkFn checks a single value: a struct field or a slice element, obj is the validated object.
 // v is nil when the value is absent, i.e. a nil pointer field or a field of a nil nested struct.
-type checkFn[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error
+type checkFn[T any] func(ctx context.Context, obj any, v *T, errs []Error) []Error
 
 type checkFactory[T any] func(next checkFn[T]) checkFn[T]
 
-func checkTerminal[T any](_ context.Context, _ Helper, _ any, _ *T, errs []Error) []Error {
+func checkTerminal[T any](_ context.Context, _ any, _ *T, errs []Error) []Error {
 	return errs
 }
 
@@ -83,11 +83,11 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
 	f.add(func(next checkFn[T]) checkFn[T] {
-		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 			if v != nil && !ok(*v) {
 				errs = append(errs, plan.build(ctx, v))
 			}
-			return next(ctx, h, obj, v, errs)
+			return next(ctx, obj, v, errs)
 		}
 	})
 	return f
@@ -103,11 +103,11 @@ func (f *Field[T]) Required(ok func(v T) bool, localeKey string) *Field[T] {
 func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
 	f.add(func(next checkFn[T]) checkFn[T] {
-		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 			if v == nil || !ok(*v) {
 				errs = append(errs, plan.build(ctx, v))
 			}
-			return next(ctx, h, obj, v, errs)
+			return next(ctx, obj, v, errs)
 		}
 	})
 	return f
@@ -119,11 +119,11 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 		*f.schema.modified = true
 	}
 	f.add(func(next checkFn[T]) checkFn[T] {
-		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 			if v != nil {
 				fn(v)
 			}
-			return next(ctx, h, obj, v, errs)
+			return next(ctx, obj, v, errs)
 		}
 	})
 	return f
@@ -133,11 +133,11 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 func (f *Field[T]) Custom(fn func(ctx context.Context, h *FieldCustomHelper, value T) []Error) *Field[T] {
 	customHelper := NewFieldCustomHelper(f.field, f.h)
 	f.add(func(next checkFn[T]) checkFn[T] {
-		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 			if v != nil {
 				errs = append(errs, fn(ctx, customHelper, *v)...)
 			}
-			return next(ctx, h, obj, v, errs)
+			return next(ctx, obj, v, errs)
 		}
 	})
 	return f
@@ -160,13 +160,13 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 	plan := newErrorPlan[T](f.h, field, msg)
 	get := valueGetter[U](otherField)
 	f.add(func(next checkFn[T]) checkFn[T] {
-		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 			if v != nil {
 				if o := get(obj); o != nil && !ok(*v, *o) {
 					errs = append(errs, plan.build(ctx, v))
 				}
 			}
-			return next(ctx, h, obj, v, errs)
+			return next(ctx, obj, v, errs)
 		}
 	})
 	return f
@@ -182,11 +182,11 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 	return &Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(factory checkFactory[T]) {
 		add(func(next checkFn[T]) checkFn[T] {
 			inner := factory(next)
-			return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+			return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 				if v == nil || !cond(ctx, *v) {
-					return next(ctx, h, obj, v, errs)
+					return next(ctx, obj, v, errs)
 				}
-				return inner(ctx, h, obj, v, errs)
+				return inner(ctx, obj, v, errs)
 			}
 		})
 	}}
@@ -209,14 +209,14 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 		chains[i] = buildCheckChain(factories[i])
 	}
 	f.add(func(next checkFn[T]) checkFn[T] {
-		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		return func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 			n, first := len(errs), len(errs)
 			for i := range chains {
 				start := len(errs)
-				errs = chains[i](ctx, h, obj, v, errs)
+				errs = chains[i](ctx, obj, v, errs)
 				if len(errs) == start {
 					clear(errs[n:start])
-					return next(ctx, h, obj, v, errs[:n])
+					return next(ctx, obj, v, errs[:n])
 				}
 				if i == 0 {
 					first = len(errs)
@@ -225,7 +225,7 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 				clear(errs[start:])
 				errs = errs[:start]
 			}
-			return next(ctx, h, obj, v, errs[:first])
+			return next(ctx, obj, v, errs[:first])
 		}
 	})
 	return f
@@ -256,7 +256,7 @@ func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T, finaliz
 		}
 		registered = true
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			return head(ctx, h, obj, get(obj), errs)
+			return head(ctx, obj, get(obj), errs)
 		})
 	}
 }
