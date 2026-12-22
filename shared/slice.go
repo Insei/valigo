@@ -88,21 +88,20 @@ func elemsGetter[E any](field fmap.Field) func(obj any) (Elems[E], bool) {
 // eachSource applies checks to every element of the slice read by get.
 // All checks are registered as a single validation function, so the slice is read once.
 // Locations of the elements errors are suffixed with the element index, e.g. Tags[1].
-func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool)) func(fn checkFn[E]) {
-	var checks []checkFn[E]
-	return func(fn checkFn[E]) {
-		checks = append(checks, fn)
-		if len(checks) > 1 {
+func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool)) func(factory checkFactory[E]) {
+	var chain checkChain[E]
+	registered := false
+	return func(factory checkFactory[E]) {
+		chain.add(factory)
+		if registered {
 			return
 		}
+		registered = true
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			elems, _ := get(obj)
 			for i := range elems.n {
-				v := elems.At(i)
 				n := len(errs)
-				for _, check := range checks {
-					errs = check(ctx, h, obj, v, errs)
-				}
+				errs = chain.run(ctx, h, obj, elems.At(i), errs)
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + strconv.Itoa(i) + "]"
 				}

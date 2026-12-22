@@ -135,14 +135,16 @@ func (m *MapFieldConfigurator[K, V]) EachValue(fn func(value *Field[V])) *MapFie
 // mapSource applies checks to the keys or the values of the map read by get, pick selects the checked one.
 // All checks are registered as a single validation function. The checked value is copied to a pooled slot,
 // so valid maps are validated without allocations. Errors are sorted by location, the order of a map is random.
-func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T) func(fn checkFn[T]) {
-	var checks []checkFn[T]
+func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T) func(fn checkFactory[T]) {
+	var chain checkChain[T]
+	registered := false
 	slots := &sync.Pool{New: func() any { return new(T) }}
-	return func(fn checkFn[T]) {
-		checks = append(checks, fn)
-		if len(checks) > 1 {
+	return func(factory checkFactory[T]) {
+		chain.add(factory)
+		if registered {
 			return
 		}
+		registered = true
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			m := get(obj)
 			if m == nil {
@@ -152,9 +154,7 @@ func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj a
 			for k, v := range *m {
 				*slot = pick(k, v)
 				n := len(errs)
-				for _, check := range checks {
-					errs = check(ctx, h, obj, slot, errs)
-				}
+				errs = chain.run(ctx, h, obj, slot, errs)
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + fmt.Sprint(k) + "]"
 				}
