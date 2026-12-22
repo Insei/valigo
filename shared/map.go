@@ -152,9 +152,7 @@ func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj a
 			for k, v := range *m {
 				*slot = pick(k, v)
 				n := len(errs)
-				for _, check := range checks {
-					errs = check(ctx, h, obj, slot, errs)
-				}
+				errs = runChecks(checks, ctx, h, obj, slot, errs)
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + fmt.Sprint(k) + "]"
 				}

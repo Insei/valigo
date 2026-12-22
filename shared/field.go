@@ -16,6 +16,13 @@ type ValidationFn func(ctx context.Context, h Helper, obj any, errs []Error) []E
 // v is nil when the value is absent, i.e. a nil pointer field or a field of a nil nested struct.
 type checkFn[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error
 
+func runChecks[T any](checks []checkFn[T], ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	for _, check := range checks {
+		errs = check(ctx, h, obj, v, errs)
+	}
+	return errs
+}
+
 // Fields resolves a pointer to a field of the model of the configured struct to the field, it panics for other pointers.
 type Fields func(fieldPtr any) fmap.Field
 
@@ -181,9 +188,7 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 		n, first := len(errs), len(errs)
 		for i, checks := range alts {
 			start := len(errs)
-			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
-			}
+			errs = runChecks(checks, ctx, h, obj, v, errs)
 			if len(errs) == start {
 				clear(errs[n:start])
 				return errs[:n]
@@ -217,11 +222,7 @@ func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn
 			return
 		}
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			v := get(obj)
-			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
-			}
-			return errs
+			return runChecks(checks, ctx, h, obj, get(obj), errs)
 		})
 	}
 }
