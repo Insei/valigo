@@ -28,7 +28,7 @@ jobs:
       resources_removed: ${{ steps.provision.outputs.resources_removed }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27.0'
       - name: Check provisioner
@@ -56,7 +56,7 @@ jobs:
           VALIGO_VERSION: ${{ inputs.valigo_version }}
         run: scripts/bench-site.sh --latest --refresh
       - name: Upload benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aeza-benchmarks-${{ github.run_id }}
           path: |
