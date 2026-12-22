@@ -94,13 +94,33 @@ type validationPlan struct {
 	parallel   bool
 }
 
-func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
-	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
-		for _, validator := range validators {
-			errs = validator(ctx, h, obj, errs)
+func validationTerminal(_ context.Context, _ shared.Helper, _ any, errs []shared.Error) []shared.Error {
+	return errs
+}
+
+func chainedPipeline(validators []shared.ValidationFn, stopAfterFailure bool) shared.ValidationFn {
+	next := shared.ValidationFn(validationTerminal)
+	for i := len(validators) - 1; i >= 0; i-- {
+		validator, following := validators[i], next
+		if stopAfterFailure {
+			next = func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
+				errs = validator(ctx, h, obj, errs)
+				if len(errs) != 0 {
+					return errs
+				}
+				return following(ctx, h, obj, errs)
+			}
+			continue
 		}
-		return errs
+		next = func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
+			return following(ctx, h, obj, validator(ctx, h, obj, errs))
+		}
 	}
+	return next
+}
+
+func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
+	return chainedPipeline(validators, false)
 }
 
 // parallelBuffers reuses the per-field buffer slots of concurrent validations.
@@ -199,15 +219,7 @@ func parallelFirstFailurePipeline(validators []shared.ValidationFn) shared.Valid
 }
 
 func firstFailurePipeline(validators []shared.ValidationFn) shared.ValidationFn {
-	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
-		for _, validator := range validators {
-			errs = validator(ctx, h, obj, errs)
-			if len(errs) > 0 {
-				return errs
-			}
-		}
-		return errs
-	}
+	return chainedPipeline(validators, true)
 }
 
 // byValue returns the pipeline and a pointer to the copy of obj if obj is a value of the configured struct.
