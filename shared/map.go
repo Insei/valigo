@@ -160,21 +160,19 @@ func mapValidation[K comparable, V, T any](checks *[]checkFn[T], get func(obj an
 				return errs
 			}
 			slot, start := slots.Get().(*T), len(errs)
+		elements:
 			for k, v := range *m {
 				*slot = pick(k, v)
-				n := len(errs)
 				for _, check := range *checks {
 					checkStart := len(errs)
 					errs = check(ctx, h, obj, slot, errs)
 					if len(errs) > checkStart {
-						break
+						suffix := "[" + fmt.Sprint(k) + "]"
+						for j := checkStart; j < len(errs); j++ {
+							errs[j].Location += suffix
+						}
+						break elements
 					}
-				}
-				for j := n; j < len(errs); j++ {
-					errs[j].Location += "[" + fmt.Sprint(k) + "]"
-				}
-				if len(errs) > n {
-					break
 				}
 			}
 			var zero T

@@ -103,21 +103,19 @@ func eachValidation[E any](checks *[]checkFn[E], get func(obj any) (Elems[E], bo
 	if stopField {
 		return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			elems, _ := get(obj)
+		elements:
 			for i := range elems.n {
 				v := elems.At(i)
-				n := len(errs)
 				for _, check := range *checks {
 					start := len(errs)
 					errs = check(ctx, h, obj, v, errs)
 					if len(errs) > start {
-						break
+						suffix := "[" + strconv.Itoa(i) + "]"
+						for j := start; j < len(errs); j++ {
+							errs[j].Location += suffix
+						}
+						break elements
 					}
-				}
-				for j := n; j < len(errs); j++ {
-					errs[j].Location += "[" + strconv.Itoa(i) + "]"
-				}
-				if len(errs) > n {
-					break
 				}
 			}
 			return errs
