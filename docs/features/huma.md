@@ -39,7 +39,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/insei/valigo"
 	vhuma "github.com/insei/valigo/integrations/huma"
-	"github.com/insei/valigo/rules/str"
+	"github.com/insei/valigo/shared"
 )
 
 type CreateUserInput struct {
@@ -56,7 +56,7 @@ func init() {
 	valigo.Configure[CreateUserInput](validator, func(b valigo.Configurator[CreateUserInput], i *CreateUserInput) {
 		b.Field(&i.Limit).As(valigo.Number).Max(100)
 		b.Field(&i.Body.Email).As(valigo.String).Email()
-		b.Slice(&i.Body.Tags).As(str.Slice).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
+		b.Slice(&i.Body.Tags).Each(func(tag *shared.Field[string]) { tag.As(valigo.String).Alphanumeric() })
 	})
 }
 
@@ -134,7 +134,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/insei/valigo"
 	vhuma "github.com/insei/valigo/integrations/huma"
-	"github.com/insei/valigo/rules/str"
+	"github.com/insei/valigo/shared"
 )
 
 type CreateUserInput struct {
@@ -150,7 +150,7 @@ func main() {
 	valigo.Configure[CreateUserInput](validator, func(b valigo.Configurator[CreateUserInput], i *CreateUserInput) {
 		b.Field(&i.Body.Name).As(valigo.String).MaxRunes(64)
 		b.Field(&i.Body.Email).As(valigo.String).Required().Email()
-		b.Slice(&i.Body.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
+		b.Slice(&i.Body.Tags).MaxLen(5).Each(func(tag *shared.Field[string]) { tag.As(valigo.String).Alphanumeric() })
 	})
 
 	api := humago.New(http.NewServeMux(), huma.DefaultConfig("Users", "1.0.0"))

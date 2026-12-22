@@ -51,7 +51,7 @@ func newOpenAPI(t *testing.T) map[string]any {
 		b.Field(&i.Body.Name).As(str.Of).Required().MaxRunes(10).MaxLen(40)
 		b.Field(&i.Body.Code).As(str.Of).Required().Prefix("A")
 		b.Field(&i.Body.Kind).As(eq.Of).OneOf("a", "b")
-		b.Slice(&i.Body.Tags).As(str.Slice).MaxLen(3).Each(func(tag *str.BaseConfigurator) { tag.Required().MaxRunes(16) })
+		b.Slice(&i.Body.Tags).MaxLen(3).Each(func(tag *shared.Field[string]) { tag.As(str.Of).Required().MaxRunes(16) })
 		b.Map(&i.Body.Labels).EachValue(func(v *shared.Field[int]) { v.As(num.Of).Min(1) })
 		b.Map(&i.Body.Flags).EachKey(func(k *shared.Field[string]) { k.As(str.Of).Hostname() })
 		b.Field(&i.Body.Secret).As(str.Of).Required()

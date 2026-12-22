@@ -17,6 +17,7 @@ import (
 	vhuma "github.com/insei/valigo/integrations/huma"
 	"github.com/insei/valigo/rules/num"
 	"github.com/insei/valigo/rules/str"
+	"github.com/insei/valigo/shared"
 )
 
 type Address struct {
@@ -49,7 +50,7 @@ func init() {
 		b.Field(&i.RequestID).As(str.Of).Alphanumeric()
 		b.Field(&i.Body.Email).As(str.Of).Email()
 		b.Field(&i.Body.Address.City).As(str.Of).Required()
-		b.Slice(&i.Body.Tags).As(str.Slice).Each(func(tag *str.BaseConfigurator) { tag.MaxLen(3) })
+		b.Slice(&i.Body.Tags).Each(func(tag *shared.Field[string]) { tag.As(str.Of).MaxLen(3) })
 		b.Field(&i.Body.Source).As(str.Of).AnyOf("web", "api")
 		b.Field(&i.Body.Note).As(str.Of).MaxLen(1)
 	})

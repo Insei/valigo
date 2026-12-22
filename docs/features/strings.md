@@ -16,10 +16,10 @@ b.Field(&u.Nickname).As(valigo.String).MinLen(3) // a nil Nickname is skipped
 b.Field(&u.Status).As(valigo.String).AnyOf("active", "blocked")
 ```
 
-Slices of strings are converted by `str.Slice`, see [Slices](slices.md).
+For slices of strings, use the base `Slice` and convert its elements in `Each`, see [Slices](slices.md).
 
 ```go
-b.Slice(&u.Emails).As(str.Slice).MaxLen(3).Email()
+b.Slice(&u.Emails).MaxLen(3).Each(func(email *shared.Field[string]) { email.As(valigo.String).Email() })
 ```
 
 ## Rules

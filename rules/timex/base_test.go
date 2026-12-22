@@ -83,13 +83,13 @@ func TestRules(t *testing.T) {
 			})
 		}, &event{At: day1}, []string{"At: Not on Thursdays"}},
 		{"slice", func(c valigo.Configurator[event], m *event) {
-			c.Slice(&m.Dates).As(timex.Slice).MaxLen(2).Each(func(e *timex.BaseConfigurator) { e.After(day1) })
+			c.Slice(&m.Dates).MaxLen(2).Each(func(e *shared.Field[time.Time]) { e.As(timex.Of).After(day1) })
 		}, &event{Dates: []time.Time{day2, day1, day3}}, []string{
 			"Dates: Cannot contain more than 2 elements",
 			"Dates[1]: Should be after 2026-01-01T00:00:00Z",
 		}},
 		{"slice of pointers", func(c valigo.Configurator[event], m *event) {
-			c.Slice(&m.Breaks).As(timex.Slice).Each(func(e *timex.BaseConfigurator) { e.Required() })
+			c.Slice(&m.Breaks).Each(func(e *shared.Field[*time.Time]) { e.As(timex.Of).Required() })
 		}, &event{Breaks: []*time.Time{&day1, nil}}, []string{"Breaks[1]: Should be fulfilled"}},
 	}
 	for _, tt := range tests {
@@ -114,7 +114,7 @@ func TestZeroAllocationsOnValid(t *testing.T) {
 	valigo.Configure[event](v, func(c valigo.Configurator[event], m *event) {
 		c.Field(&m.At).As(timex.Of).Required().Between(day1, day3).InPast()
 		c.Field(&m.AtPtr).As(timex.Of).Before(day3)
-		c.Slice(&m.Dates).As(timex.Slice).Each(func(e *timex.BaseConfigurator) { e.After(day1) })
+		c.Slice(&m.Dates).Each(func(e *shared.Field[time.Time]) { e.As(timex.Of).After(day1) })
 	})
 	obj := &event{At: day2, AtPtr: &day1, Dates: []time.Time{day2}}
 	ctx := context.Background()

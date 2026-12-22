@@ -61,7 +61,7 @@ func TestConstraints(t *testing.T) {
 		b.Field(&m.Role).As(eq.Of).OneOf("admin", "user")
 		b.Field(&m.Kind).As(eq.Of).Equal("person")
 		b.Field(&m.Day).As(str.Of).Datetime(time.DateOnly).Datetime(time.Kitchen)
-		b.Slice(&m.Tags).As(str.Slice).Required().MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.MaxRunes(16) })
+		b.Slice(&m.Tags).Required().MaxLen(5).Each(func(tag *shared.Field[string]) { tag.As(str.Of).MaxRunes(16) })
 		b.Slice(&m.Roles).As(eq.Slice).MinLen(1).Unique()
 		b.Map(&m.Labels).Required().MaxLen(3).
 			EachKey(func(k *shared.Field[string]) { k.As(str.Of).Hostname() }).

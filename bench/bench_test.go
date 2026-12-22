@@ -13,6 +13,7 @@ import (
 	"github.com/insei/valigo"
 	"github.com/insei/valigo/rules/num"
 	"github.com/insei/valigo/rules/str"
+	"github.com/insei/valigo/shared"
 )
 
 type Address struct {
@@ -54,7 +55,7 @@ func newValigo() *valigo.Validator {
 		b.Field(&u.Name).As(str.Of).Required().MaxRunes(64)
 		b.Field(&u.Email).As(str.Of).Required().Email()
 		b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120)
-		b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.Required().MaxRunes(16) })
+		b.Slice(&u.Tags).MaxLen(5).Each(func(tag *shared.Field[string]) { tag.As(str.Of).Required().MaxRunes(16) })
 		b.Field(&u.Address.City).As(str.Of).Required()
 	})
 	return v

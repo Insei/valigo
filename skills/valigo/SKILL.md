@@ -12,7 +12,7 @@ Rules are configured once by `valigo.Configure[T]` with pointers to the fields o
 - Go 1.27 or newer: the configurator methods are generic.
 - Create one validator with `valigo.New(...)` on start and call `valigo.Configure[T]` once per type, before `Validate`. `Configure` panics on invalid configuration, it isn't safe concurrently with `Validate`, a repeated `Configure` of the same type replaces its rules.
 - Field pointers must point to the fields of the model passed to the function: `func(b valigo.Configurator[T], m *T) { b.Field(&m.Name).As(valigo.String) }`. A pointer to anything else panics. Nested structs stored by pointer are allocated in the model, `&m.Address.City` is valid.
-- The configurator has only `Field`, `Slice`, `Map`, `When` and `Custom`. The root package is the catalog of conversions, an IDE suggests it after `valigo.`: `String` for `string`, `*string` and named strings; `Number`/`NumberPtr` for numbers and pointers; `Time` for `time.Time` and `*time.Time`; `Comparable`/`ComparablePtr`; `UUID`/`UUIDPtr` for named `[16]byte` types and pointers, including the main UUID packages. Slices: `b.Slice(&m.Tags).As(str.Slice)`; UUID elements use base `Each` with `valigo.UUID` or `valigo.UUIDPtr`; a pointer to a slice: `b.Field(&m.Tags).As(shared.SlicePtr).As(str.Slice)`. There are no `b.String`, `b.Number`, `b.UUID`, `b.StringSlice` methods.
+- The configurator has only `Field`, `Slice`, `Map`, `When` and `Custom`. The root package is the catalog of conversions, an IDE suggests it after `valigo.`: `String` for `string`, `*string` and named strings; `Number`/`NumberPtr` for numbers and pointers; `Time` for `time.Time` and `*time.Time`; `Comparable`/`ComparablePtr`; `UUID`/`UUIDPtr` for named `[16]byte` types and pointers, including the main UUID packages. Slices use the base `Each` with the converter of the element, including `valigo.UUID`/`UUIDPtr`; only `eq.Slice` remains for `Unique` and `OneOf` of all elements. A pointer to a slice is converted by `b.Field(&m.Tags).As(shared.SlicePtr)`. There are no `b.String`, `b.Number`, `b.UUID`, `b.StringSlice` methods.
 - Conditional requiredness (`required_if`, `required_with`, `required_without` of tags) is `b.When(func(ctx, m *T) bool { return m.Kind == "company" }).Field(&m.TaxID).As(valigo.String).Required()`.
 - Rules on other fields take a pointer to the other field of the same model and type: `b.Field(&m.EndsAt).As(valigo.Time).AfterField(&m.StartsAt)`, `num` `MinField`/`MaxField`, `str`/`eq` `EqualField`; the message has the location of the other field.
 - A conversion that doesn't fit the field type doesn't compile: `b.Field(&m.Age).As(valigo.String)` for an `int`, `.As(valigo.Number)` for a `*int` (use `valigo.NumberPtr`).
@@ -26,12 +26,12 @@ Rules are configured once by `valigo.Configure[T]` with pointers to the fields o
 | Configurator | Rules |
 |---|---|
 | `b.Field(&m.S).As(valigo.String)` | `Required`, `MinLen`/`MaxLen` (bytes), `MinRunes`/`MaxRunes` (characters), `AnyOf`, `EqualField(&m.Other)`, `NotEqualField(&m.Other)`, `EqualFold`, `Prefix`, `Suffix`, `Contains`, `NotPrefix`, `NotSuffix`, `Excludes`, `ContainsAny`, `ExcludesAny`, `Alpha`, `Digits`, `Numeric`, `Hexadecimal`, `Regexp(re, str.WithRegexpLocaleKey(key))`, `Email`, `URL`, `IP`, `IPv4`, `IPv6`, `CIDR`, `MAC`, `Hostname`, `UUID`, `Alphanumeric`, `ASCII`, `Lowercase`, `Uppercase`, `Base64`, `Base64URL`, `JSON`, `Semver`, `E164`, `HexColor`, `Datetime(layout)`, `CountryCode`, `CurrencyCode`, `Luhn`, `CreditCard`, `Trim`, `Custom`, `When`; formats fail on empty strings |
-| `b.Field(&m.N).As(valigo.Number)`, `b.Field(&m.P).As(valigo.NumberPtr)` | `Required` (zero for `valigo.Number`, nil for `valigo.NumberPtr`), `Min`, `Max`, `GreaterThan`, `LessThan`, `MinField(&m.Other)`, `MaxField(&m.Other)`, `GreaterField(&m.Other)`, `LessField(&m.Other)`, `AnyOf`, `AnyOfInterval` (inclusive), `Latitude`, `Longitude`, `Custom`, `When`; slices: `b.Slice(&m.Sizes).As(num.Slice)` |
-| `b.Field(&m.At).As(valigo.Time)` | `time.Time` and `*time.Time`: `Required` (not zero), `Before`, `After`, `Between` (inclusive), `BeforeField(&m.Other)`, `AfterField(&m.Other)`, `InPast`, `InFuture`, `Custom`, `When`; slices: `b.Slice(&m.Dates).As(timex.Slice)` |
+| `b.Field(&m.N).As(valigo.Number)`, `b.Field(&m.P).As(valigo.NumberPtr)` | `Required` (zero for `valigo.Number`, nil for `valigo.NumberPtr`), `Min`, `Max`, `GreaterThan`, `LessThan`, `MinField(&m.Other)`, `MaxField(&m.Other)`, `GreaterField(&m.Other)`, `LessField(&m.Other)`, `AnyOf`, `AnyOfInterval` (inclusive), `Latitude`, `Longitude`, `Custom`, `When`; slices: `b.Slice(&m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })` |
+| `b.Field(&m.At).As(valigo.Time)` | `time.Time` and `*time.Time`: `Required` (not zero), `Before`, `After`, `Between` (inclusive), `BeforeField(&m.Other)`, `AfterField(&m.Other)`, `InPast`, `InFuture`, `Custom`, `When`; slices: `b.Slice(&m.Dates).Each(func(e *shared.Field[time.Time]) { e.As(valigo.Time).InFuture() })` |
 | `b.Field(&m.Status).As(valigo.Comparable)`, `.As(valigo.ComparablePtr)` | any `comparable` (enums of named types, `bool`): `Required` (not zero / not nil), `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `EqualField(&m.Other)`, `NotEqualField(&m.Other)`, `Custom`, `When`; `b.Slice(&m.Roles).As(eq.Slice)`: `Unique`, `OneOf`, `Each` |
 | `b.Field(&m.ID).As(valigo.UUID)`, `b.Field(&m.IDPtr).As(valigo.UUIDPtr)` | named `[16]byte` types and pointers: `Required` (not all zero), `AnyOf`, `Custom`, `When` |
 | `b.Slice(&m.Items)` | `Required`, `MinLen`, `MaxLen`, `Custom`, `When`, `Each(func(*shared.Field[E]))` with `Check(ok, message)`, `Required(ok, message)`, `As` to convert the element: `e.As(valigo.Number).Min(1)` |
-| `b.Slice(&m.Tags).As(str.Slice)` | the rules of the slice and `Each(func(*str.BaseConfigurator))`, `Trim`, `Regexp`, `Email` |
+| `b.Slice(&m.Tags).Each(func(*shared.Field[string]))` | the rules of the slice; convert every element with `valigo.String` for `Trim`, `Regexp`, `Email` and the other string rules |
 | `b.Slice(&m.IDs).Each(...)` | the rules of the slice; use `valigo.UUID` or `valigo.UUIDPtr` on each element |
 | `b.Map(&m.Labels)` | `Required`, `MinLen`, `MaxLen`, `Custom`, `When`, `EachKey(func(*shared.Field[K]))`, `EachValue(func(*shared.Field[V]))` with `As`: `k.As(valigo.String)`; locations `Labels[key]`, errors sorted by location |
 | `b.Field(&m.X)` | the base rules without a conversion: `Check(ok, message)`, `Required(ok, message)`, `Modify`, `Custom`, `When` |
@@ -84,8 +84,8 @@ func main() {
 		b.Field(&o.Discount).As(valigo.NumberPtr).Max(50) // nil Discount is valid
 		b.Field(&o.Address.City).As(valigo.String).Required()
 		b.Field(&o.Address.Zip).As(valigo.String).Regexp(zipRe, str.WithRegexpLocaleKey("Should be 5 digits"))
-		b.Slice(&o.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) {
-			tag.Trim().Required().MaxLen(20)
+		b.Slice(&o.Tags).MaxLen(5).Each(func(tag *shared.Field[string]) {
+			tag.As(valigo.String).Trim().Required().MaxLen(20)
 		})
 		b.Slice(&o.Items).Required().Each(func(item *shared.Field[int64]) {
 			item.Check(func(id int64) bool { return id > 0 }, "Should be positive")
@@ -218,6 +218,6 @@ Rules are configured once, but a `Custom` closure can read its limits from a dat
 - `b.String(&m.Name)`, `b.Number(...)`, `b.UUID(...)`, `b.StringSlice(...)` are the old API, they don't exist: use `b.Field(...).As(...)` and `b.Slice(...).As(...)`.
 - `b.Field(&local).As(valigo.String)` with a variable outside the model panics in `Configure`: use the model passed to the function.
 - `Configure` in a request handler: configure once on start, `Configure` replaces the rules and isn't safe concurrently with `Validate`.
-- `b.Slice(&m.Tags).As(str.Slice).MaxLen(10)` limits the number of tags, not their length: use `Each(func(t *str.BaseConfigurator) { t.MaxLen(10) })`.
+- `b.Slice(&m.Tags).MaxLen(10)` limits the number of tags, not their length: use `Each(func(t *shared.Field[string]) { t.As(valigo.String).MaxLen(10) })`.
 - `Required` after a field `When`: the condition isn't called for an absent value and the rules after it, including `Required`, are skipped. Put `Required` before `When`, or use `b.When` of the struct.
 - Validating `T` instead of `*T` works on a copy: `Trim` doesn't change the caller's struct.

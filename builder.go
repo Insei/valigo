@@ -121,7 +121,7 @@ func (c Configurator[T]) Field[F any](fieldPtr *F) *shared.Field[F] {
 }
 
 // Slice returns the configurator of the slice field with the rules of the slice itself,
-// convert it to a typed one with As for the rules of elements: b.Slice(&m.Tags).As(str.Slice).
+// use Each and convert its elements: b.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(valigo.String) }).
 // A pointer to a slice field is converted from its field: b.Field(&m.Tags).As(shared.SlicePtr).
 func (c Configurator[T]) Slice[E any](sliceFieldPtr *[]E) *shared.SliceFieldConfigurator[E] {
 	field := c.field(sliceFieldPtr)

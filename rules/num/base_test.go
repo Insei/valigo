@@ -75,7 +75,7 @@ func TestRules(t *testing.T) {
 		{"max field ok", func(c valigo.Configurator[numbers], m *numbers) { c.Field(&m.Int).As(num.Of).MaxField(&m.Max) }, &numbers{Int: 2, Max: 2}, nil},
 		{"ptr field with min field", func(c valigo.Configurator[numbers], m *numbers) { c.Field(&m.IntPtr).As(num.Ptr).MinField(&m.Min) }, &numbers{Min: 5}, nil},
 		{"slice", func(c valigo.Configurator[numbers], m *numbers) {
-			c.Slice(&m.Sizes).As(num.Slice).MaxLen(2).Each(func(e *num.BaseConfigurator[int]) { e.Min(1).MaxField(&m.Max) })
+			c.Slice(&m.Sizes).MaxLen(2).Each(func(e *shared.Field[int]) { e.As(num.Of).Min(1).MaxField(&m.Max) })
 		}, &numbers{Sizes: []int{1, 0, 9}, Max: 5}, []string{"Cannot contain more than 2 elements", "Cannot be less than 1", "Cannot be greater than Max"}},
 		{"latitude", func(c valigo.Configurator[numbers], m *numbers) { c.Field(&m.Float64).As(num.Of).Latitude() }, &numbers{Float64: 90.5}, []string{"Should be latitude"}},
 		{"latitude ok", func(c valigo.Configurator[numbers], m *numbers) { c.Field(&m.Float64).As(num.Of).Latitude() }, &numbers{Float64: -90}, nil},

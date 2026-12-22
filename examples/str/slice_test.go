@@ -9,6 +9,7 @@ import (
 
 	"github.com/insei/valigo"
 	"github.com/insei/valigo/rules/str"
+	"github.com/insei/valigo/shared"
 )
 
 type year struct {
@@ -19,9 +20,9 @@ func TestStringSliceBuilderRegexp(t *testing.T) {
 	v := valigo.New()
 	re := regexp.MustCompile(`April`)
 	valigo.Configure[year](v, func(builder valigo.Configurator[year], obj *year) {
-		builder.Slice(&obj.Month).As(str.Slice).
+		builder.Slice(&obj.Month).
 			Required().
-			Regexp(re)
+			Each(func(e *shared.Field[string]) { e.As(str.Of).Regexp(re) })
 	})
 
 	testCases := []struct {
@@ -84,8 +85,8 @@ func TestStringSliceBuilderRegexp(t *testing.T) {
 func TestStringSliceBuilderTrim(t *testing.T) {
 	v := valigo.New()
 	valigo.Configure[year](v, func(builder valigo.Configurator[year], obj *year) {
-		builder.Slice(&obj.Month).As(str.Slice).
-			Trim()
+		builder.Slice(&obj.Month).
+			Each(func(e *shared.Field[string]) { e.As(str.Of).Trim() })
 	})
 
 	testCases := []struct {
@@ -142,8 +143,8 @@ type user struct {
 func TestStringSliceBuilderMaxLen(t *testing.T) {
 	v := valigo.New()
 	valigo.Configure[user](v, func(builder valigo.Configurator[user], obj *user) {
-		builder.Slice(&obj.PhoneNumbers).As(str.Slice).
-			Each(func(e *str.BaseConfigurator) { e.MaxLen(12) })
+		builder.Slice(&obj.PhoneNumbers).
+			Each(func(e *shared.Field[string]) { e.As(str.Of).MaxLen(12) })
 	})
 
 	testCases := []struct {
@@ -181,8 +182,8 @@ func TestStringSliceBuilderMaxLen(t *testing.T) {
 func TestStringSliceBuilderMinLen(t *testing.T) {
 	v := valigo.New()
 	valigo.Configure[user](v, func(builder valigo.Configurator[user], obj *user) {
-		builder.Slice(&obj.PhoneNumbers).As(str.Slice).
-			Each(func(e *str.BaseConfigurator) { e.MinLen(9) })
+		builder.Slice(&obj.PhoneNumbers).
+			Each(func(e *shared.Field[string]) { e.As(str.Of).MinLen(9) })
 	})
 
 	testCases := []struct {

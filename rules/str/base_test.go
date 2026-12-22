@@ -139,25 +139,29 @@ func TestRules(t *testing.T) {
 			})
 		}, &texts{Name: "admin"}, []string{"Name: Is reserved"}},
 
-		{"slice length", func(c valigo.Configurator[texts], m *texts) { c.Slice(&m.Tags).As(str.Slice).MinLen(3).MaxLen(1) }, &texts{Tags: []string{"a", "b"}}, []string{
+		{"slice length", func(c valigo.Configurator[texts], m *texts) { c.Slice(&m.Tags).MinLen(3).MaxLen(1) }, &texts{Tags: []string{"a", "b"}}, []string{
 			"Tags: Cannot contain less than 3 elements", "Tags: Cannot contain more than 1 element",
 		}},
 		{"slice required", func(c valigo.Configurator[texts], m *texts) {
-			c.Field(&m.TagsPtr).As(shared.SlicePtr).As(str.Slice).Required()
+			c.Field(&m.TagsPtr).As(shared.SlicePtr).Required()
 		}, &texts{}, []string{"TagsPtr: Should be fulfilled"}},
 		{"slice each", func(c valigo.Configurator[texts], m *texts) {
-			c.Slice(&m.TagPtrs).As(str.Slice).Each(func(e *str.BaseConfigurator) { e.Required().MaxLen(1) })
+			c.Slice(&m.TagPtrs).Each(func(e *shared.Field[*string]) { e.As(str.Of).Required().MaxLen(1) })
 		}, &texts{TagPtrs: []*string{ptr("ab"), nil, ptr("c")}}, []string{
 			"TagPtrs[0]: Cannot be longer than 1 character", "TagPtrs[1]: Should be fulfilled",
 		}},
-		{"slice regexp", func(c valigo.Configurator[texts], m *texts) { c.Slice(&m.Tags).As(str.Slice).Regexp(digits) }, &texts{Tags: []string{"1", "a"}}, []string{
+		{"slice regexp", func(c valigo.Configurator[texts], m *texts) {
+			c.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).Regexp(digits) })
+		}, &texts{Tags: []string{"1", "a"}}, []string{
 			"Tags[1]: Doesn't match required regexp pattern",
 		}},
-		{"slice email", func(c valigo.Configurator[texts], m *texts) { c.Slice(&m.Tags).As(str.Slice).Email() }, &texts{Tags: []string{"a@b.cc", "a"}}, []string{
+		{"slice email", func(c valigo.Configurator[texts], m *texts) {
+			c.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).Email() })
+		}, &texts{Tags: []string{"a@b.cc", "a"}}, []string{
 			"Tags[1]: Should be email address",
 		}},
 		{"slice custom", func(c valigo.Configurator[texts], m *texts) {
-			c.Slice(&m.Tags).As(str.Slice).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, v shared.Elems[string]) []shared.Error {
+			c.Slice(&m.Tags).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, v shared.Elems[string]) []shared.Error {
 				if v.Len()%2 != 0 {
 					return []shared.Error{h.ErrorT(ctx, v.Len(), "Should contain pairs")}
 				}
@@ -165,7 +169,7 @@ func TestRules(t *testing.T) {
 			})
 		}, &texts{Tags: []string{"a"}}, []string{"Tags: Should contain pairs"}},
 		{"slice when", func(c valigo.Configurator[texts], m *texts) {
-			c.Slice(&m.Tags).As(str.Slice).When(func(_ context.Context, v shared.Elems[string]) bool { return v.Len() > 0 }).Email()
+			c.Slice(&m.Tags).When(func(_ context.Context, v shared.Elems[string]) bool { return v.Len() > 0 }).Each(func(e *shared.Field[string]) { e.As(str.Of).Email() })
 		}, &texts{}, nil},
 	}
 	for _, tt := range tests {
@@ -180,8 +184,8 @@ func TestTrim(t *testing.T) {
 	assert.Empty(t, validate(t, func(c valigo.Configurator[texts], m *texts) {
 		c.Field(&m.Name).As(str.Of).Trim()
 		c.Field(&m.NamePtr).As(str.Of).Trim()
-		c.Slice(&m.Tags).As(str.Slice).Trim()
-		c.Slice(&m.TagPtrs).As(str.Slice).Trim()
+		c.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).Trim() })
+		c.Slice(&m.TagPtrs).Each(func(e *shared.Field[*string]) { e.As(str.Of).Trim() })
 	}, obj))
 	assert.Equal(t, "a", obj.Name)
 	assert.Equal(t, "b", *obj.NamePtr)
@@ -198,7 +202,7 @@ func TestFormatRulesDontAllocate(t *testing.T) {
 		c.Field(&m.Name).As(str.Of).URL().Prefix("https://").Contains("example").MaxRunes(100)
 		c.Field(&m.NamePtr).As(str.Of).Hostname()
 		c.Field(&m.Status).As(str.Of).UUID()
-		c.Slice(&m.Tags).As(str.Slice).Each(func(e *str.BaseConfigurator) { e.IP().Alphanumeric() })
+		c.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).IP().Alphanumeric() })
 	})
 	obj := &texts{Name: "https://example.com", NamePtr: ptr("example.com"), Status: "6ba7b810-9dad-11d1-80b4-00c04fd430c8"}
 	ctx := context.Background()

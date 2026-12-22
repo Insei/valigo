@@ -1,6 +1,6 @@
 # Time
 
-`valigo.Time` converts a `time.Time` field or a `*time.Time` field to the time configurator, `timex.Slice` — a slice of them:
+`valigo.Time` converts a `time.Time` field or a `*time.Time` field to the time configurator. For a slice, use the base `Slice` and convert its elements in `Each`:
 
 ```go
 type Booking struct {
@@ -11,7 +11,7 @@ type Booking struct {
 
 b.Field(&bk.CheckIn).As(valigo.Time).Required().InFuture()
 b.Field(&bk.CheckOut).As(valigo.Time).After(start) // a nil CheckOut is skipped
-b.Slice(&bk.Reminders).As(timex.Slice).MaxLen(3).Each(func(r *timex.BaseConfigurator) { r.InFuture() })
+b.Slice(&bk.Reminders).MaxLen(3).Each(func(r *shared.Field[time.Time]) { r.As(valigo.Time).InFuture() })
 ```
 
 The package is named `timex` to not shadow the standard `time`.

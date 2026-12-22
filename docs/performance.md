@@ -6,7 +6,7 @@ The [`bench`](https://github.com/Insei/valigo/tree/main/bench) module compares v
 b.Field(&u.Name).As(valigo.String).Required().MaxRunes(64)
 b.Field(&u.Email).As(valigo.String).Required().Email()
 b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
-b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.Required().MaxRunes(16) })
+b.Slice(&u.Tags).MaxLen(5).Each(func(tag *shared.Field[string]) { tag.As(valigo.String).Required().MaxRunes(16) })
 b.Field(&u.Address.City).As(valigo.String).Required()
 ```
 

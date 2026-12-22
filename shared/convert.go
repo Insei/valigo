@@ -14,7 +14,7 @@ func (f *Field[T]) As[R any](conv func(f *Field[T]) R) R {
 	return conv(f)
 }
 
-// As converts the slice configurator to a typed one by conv, e.g. s.As(str.Slice).
+// As converts the slice configurator to a typed one by conv, e.g. s.As(eq.Slice).
 // conv is a function with the type constraint of the elements it supports,
 // so a conversion that doesn't fit the element type doesn't compile.
 func (s *SliceFieldConfigurator[E]) As[R any](conv func(s *SliceFieldConfigurator[E]) R) R {

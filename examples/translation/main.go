@@ -61,9 +61,10 @@ func main() {
 			return true
 		}).AnyOf(uuid.Nil)
 		builder.Field(&obj.Email).As(valigo.String).Email()
-		builder.Slice(&obj.Emails).As(str.Slice).Email()
-		builder.Slice(&obj.Templates).As(str.Slice).Trim().
-			Regexp(regexp.MustCompile("^[a-zA-Z0-9.]+$"), str.WithRegexpLocaleKey(customRegexpLocaleKey))
+		builder.Slice(&obj.Emails).Each(func(email *shared.Field[string]) { email.As(valigo.String).Email() })
+		builder.Slice(&obj.Templates).Each(func(template *shared.Field[string]) {
+			template.As(valigo.String).Trim().Regexp(regexp.MustCompile("^[a-zA-Z0-9.]+$"), str.WithRegexpLocaleKey(customRegexpLocaleKey))
+		})
 		builder.Slice(&obj.ClientIDs).Each(func(id *shared.Field[*uuid.UUID]) {
 			id.As(valigo.UUIDPtr).AnyOf(allowedClientID)
 		})
