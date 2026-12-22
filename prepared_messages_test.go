@@ -48,13 +48,13 @@ func TestPreparedValidationMessages(t *testing.T) {
 	}
 }
 
-func TestPreparedValidationMessagesParallel(t *testing.T) {
+func TestPreparedValidationMessagesConcurrent(t *testing.T) {
 	storage := translator.NewInMemStorage(translator.WithInMemData(map[string]map[string]string{
 		"en": {"invalid": "Invalid"},
 		"ru": {"invalid": "Неверно"},
 	}))
 	v := New(WithTranslator(translator.New(translator.WithStorage(storage))))
-	configureParallel(v, func(b Configurator[validationModeModel], m *validationModeModel) {
+	Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
 		b.Field(&m.First).Check(func(string) bool { return false }, "invalid")
 		b.Field(&m.Second).Check(func(string) bool { return false }, "invalid")
 	})

@@ -13,26 +13,18 @@ import (
 func TestPlainErrors(t *testing.T) {
 	tests := []struct {
 		name      string
-		parallel  bool
 		errorMode ErrorMode
 	}{
 		{name: "sequential"},
-		{name: "parallel", parallel: true},
 		{name: "first failure", errorMode: StopAfterFirstFailure},
-		{name: "parallel first failure", parallel: true, errorMode: StopAfterFirstFailure},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			v := New(WithErrorFields(PlainErrorFields), WithErrorMode(test.errorMode))
-			configure := func(b Configurator[validationModeModel], m *validationModeModel) {
+			Configure[validationModeModel](v, func(b Configurator[validationModeModel], m *validationModeModel) {
 				b.Field(&m.First).Check(func(string) bool { return false }, "invalid")
 				b.Field(&m.Second).Check(func(string) bool { return false }, "invalid")
-			}
-			if test.parallel {
-				configureParallel(v, configure)
-			} else {
-				Configure(v, configure)
-			}
+			})
 			errs := v.ValidateTyped(context.Background(), &validationModeModel{})
 			want := 2
 			if test.errorMode == StopAfterFirstFailure {
@@ -45,13 +37,6 @@ func TestPlainErrors(t *testing.T) {
 			if test.errorMode != StopAfterFirstFailure {
 				wantLocations = []string{"First", "Second"}
 			}
-			if test.parallel && test.errorMode == StopAfterFirstFailure {
-				if location := errs[0].Location; location != "First" && location != "Second" {
-					t.Fatalf("unexpected parallel winner location: %q", location)
-				} else {
-					wantLocations[0] = location
-				}
-			}
 			for i, err := range errs {
 				if err.Message != "invalid" || err.Location != wantLocations[i] || err.Value != nil || err.Code != "" || err.Params != nil {
 					t.Errorf("plain error contains unexpected metadata: %+v", err)
@@ -61,15 +46,8 @@ func TestPlainErrors(t *testing.T) {
 			if len(transformed) != want {
 				t.Fatalf("plain Validate returned %d errors, want %d", len(transformed), want)
 			}
-			gotMessage := transformed[0].Error()
-			if test.parallel && test.errorMode == StopAfterFirstFailure {
-				if gotMessage != "invalid (First)" && gotMessage != "invalid (Second)" {
-					t.Errorf("plain Validate = %v", transformed)
-				}
-				return
-			}
 			wantMessage := "invalid (" + wantLocations[0] + ")"
-			if gotMessage != wantMessage {
+			if gotMessage := transformed[0].Error(); gotMessage != wantMessage {
 				t.Errorf("plain Validate = %v, want %q", transformed, wantMessage)
 			}
 		})

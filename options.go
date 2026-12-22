@@ -16,7 +16,6 @@ const (
 	// CollectErrors runs every configured validation function and collects every error.
 	CollectErrors ErrorMode = iota
 	// StopAfterFirstFailure stops after the first validation function that returns errors.
-	// In parallel mode the first observed failed function wins.
 	// All errors returned by that function are kept.
 	StopAfterFirstFailure
 )

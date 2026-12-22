@@ -99,15 +99,6 @@ func (s *structHelper) ErrorT(ctx context.Context, ptrToField, fieldValue any, l
 // structHelpers reuses helpers, so struct Custom rules don't allocate on valid objects.
 var structHelpers = sync.Pool{New: func() any { return new(structHelper) }}
 
-// Parallel runs independent validation functions of T concurrently.
-// It usually slows down lightweight rules because of scheduling overhead, but can significantly speed up heavy independent rules.
-// Rule predicates, custom rules and struct-level When conditions must be safe for concurrent use.
-// Fields must not modify values read by other fields, including through Modify, CheckWith or struct-level When.
-// With StopAfterFirstFailure, the first observed failed function wins; running functions finish and pending functions are skipped.
-func (c Configurator[T]) Parallel() {
-	c.b.rules.parallel = true
-}
-
 // Custom adds a custom validation function on the whole struct.
 // The helper passed to fn is valid only during the fn call.
 func (c Configurator[T]) Custom(fn func(ctx context.Context, h shared.StructCustomHelper, obj *T) []shared.Error) {

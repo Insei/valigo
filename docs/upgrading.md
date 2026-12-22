@@ -1,3 +1,7 @@
+# Upgrading to v0.3.0
+
+`Configurator.Parallel` is removed. Concurrent calls to `Validate` and `ValidateTyped` on the same configured validator remain supported. For sufficiently heavy independent work, use a struct or field `Custom` rule and manage its concurrency explicitly, for example with `errgroup`. Ordinary validation remains sequential and keeps configuration order.
+
 # Upgrading from v0.0.x
 
 Rules are still configured by pointers to the fields of the model, but the configurator is typed now and knows nothing about the types of the values: a field is converted to the configurator of its type by `As`. Go 1.27 is required.

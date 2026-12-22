@@ -2,12 +2,9 @@ package valigo
 
 import (
 	"context"
-	"runtime"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/insei/valigo/shared"
 )
@@ -44,13 +41,6 @@ func newErrorModeValidator(opts ...Option) (*Validator, *[]string) {
 	return v, &calls
 }
 
-func configureParallel[T any](v *Validator, configure func(Configurator[T], *T)) {
-	Configure(v, func(b Configurator[T], m *T) {
-		b.Parallel()
-		configure(b, m)
-	})
-}
-
 func TestErrorMode(t *testing.T) {
 	v, calls := newErrorModeValidator()
 	errs := v.ValidateTyped(context.Background(), &validationModeModel{})
@@ -81,192 +71,6 @@ func TestErrorMode(t *testing.T) {
 	}
 	if len(*calls) != 4 {
 		t.Errorf("valid object calls = %v, want every check", *calls)
-	}
-}
-
-func TestCollectParallel(t *testing.T) {
-	previous := runtime.GOMAXPROCS(2)
-	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
-	v := New()
-	var started sync.WaitGroup
-	started.Add(2)
-	release := make(chan struct{})
-	configureParallel(v, func(b Configurator[validationModeModel], m *validationModeModel) {
-		b.Field(&m.First).Custom(func(context.Context, *shared.FieldCustomHelper, string) []shared.Error {
-			started.Done()
-			<-release
-			return []shared.Error{{Message: "first-1"}, {Message: "first-2"}}
-		})
-		b.Field(&m.Second).Custom(func(context.Context, *shared.FieldCustomHelper, string) []shared.Error {
-			started.Done()
-			<-release
-			return []shared.Error{{Message: "second-1"}, {Message: "second-2"}}
-		})
-	})
-	done := make(chan []shared.Error, 1)
-	go func() { done <- v.ValidateTyped(context.Background(), &validationModeModel{}) }()
-	allStarted := make(chan struct{})
-	go func() {
-		started.Wait()
-		close(allStarted)
-	}()
-	select {
-	case <-allStarted:
-	case <-time.After(5 * time.Second):
-		close(release)
-		<-done
-		t.Fatal("fields did not run concurrently")
-	}
-	close(release)
-	select {
-	case errs := <-done:
-		var messages []string
-		for _, err := range errs {
-			messages = append(messages, err.Message)
-		}
-		want := []string{"first-1", "first-2", "second-1", "second-2"}
-		if !slices.Equal(messages, want) {
-			t.Errorf("parallel errors = %v, want configuration order %v", messages, want)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("parallel validation did not finish")
-	}
-}
-
-func TestCollectParallelNoRules(t *testing.T) {
-	for _, mode := range []ErrorMode{CollectErrors, StopAfterFirstFailure} {
-		v := New(WithErrorMode(mode))
-		configureParallel(v, func(Configurator[validationModeModel], *validationModeModel) {})
-		if errs := v.ValidateTyped(context.Background(), &validationModeModel{}); len(errs) != 0 {
-			t.Errorf("empty parallel pipeline returned %v", errs)
-		}
-	}
-}
-
-func TestCollectParallelWhen(t *testing.T) {
-	for _, test := range []struct {
-		name     string
-		obj      validationModeModel
-		wantErrs int
-	}{
-		{name: "condition applies", obj: validationModeModel{First: "apply"}, wantErrs: 2},
-		{name: "condition skips both fields", obj: validationModeModel{}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			v := New()
-			var calls atomic.Int32
-			configureParallel(v, func(b Configurator[validationModeModel], m *validationModeModel) {
-				conditional := b.When(func(_ context.Context, obj *validationModeModel) bool {
-					calls.Add(1)
-					return obj.First == "apply"
-				})
-				conditional.Field(&m.First).Check(func(string) bool { return false }, "first")
-				conditional.Field(&m.Second).Check(func(string) bool { return false }, "second")
-			})
-			errs := v.ValidateTyped(context.Background(), &test.obj)
-			if len(errs) != test.wantErrs {
-				t.Errorf("parallel When returned %d errors, want %d", len(errs), test.wantErrs)
-			}
-			if test.wantErrs == 2 && (errs[0].Message != "first" || errs[1].Message != "second") {
-				t.Errorf("parallel When changed error order: %+v", errs)
-			}
-			if got := calls.Load(); got != 2 {
-				t.Errorf("When was called %d times, want once per field", got)
-			}
-		})
-	}
-}
-
-func TestCollectParallelFieldWhen(t *testing.T) {
-	v := New()
-	configureParallel(v, func(b Configurator[validationModeModel], m *validationModeModel) {
-		for _, field := range []*shared.Field[string]{b.Field(&m.First), b.Field(&m.Second)} {
-			field.Modify(func(v *string) { *v = "apply" }).
-				When(func(_ context.Context, v string) bool { return v == "apply" }).
-				Check(func(string) bool { return false }, "modified")
-		}
-	})
-	obj := &validationModeModel{}
-	errs := v.ValidateTyped(context.Background(), obj)
-	if len(errs) != 2 || errs[0].Location != "First" || errs[1].Location != "Second" || obj.First != "apply" || obj.Second != "apply" {
-		t.Errorf("parallel field When errors = %+v, object = %+v", errs, obj)
-	}
-}
-
-func TestParallelStopAfterFirstFailure(t *testing.T) {
-	previous := runtime.GOMAXPROCS(2)
-	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
-	v := New(WithErrorMode(StopAfterFirstFailure))
-	var started sync.WaitGroup
-	started.Add(2)
-	release := make(chan struct{})
-	pendingCalled := false
-	configureParallel(v, func(b Configurator[validationModeModel], m *validationModeModel) {
-		b.Field(&m.First).Custom(func(context.Context, *shared.FieldCustomHelper, string) []shared.Error {
-			started.Done()
-			<-release
-			return []shared.Error{{Message: "first-1"}, {Message: "first-2"}}
-		})
-		b.Field(&m.Second).Custom(func(context.Context, *shared.FieldCustomHelper, string) []shared.Error {
-			started.Done()
-			<-release
-			return []shared.Error{{Message: "second-1"}, {Message: "second-2"}, {Message: "second-3"}}
-		})
-		b.Custom(func(context.Context, shared.StructCustomHelper, *validationModeModel) []shared.Error {
-			pendingCalled = true
-			return []shared.Error{{Message: "pending"}}
-		})
-	})
-	done := make(chan []shared.Error, 1)
-	go func() { done <- v.ValidateTyped(context.Background(), &validationModeModel{}) }()
-	allStarted := make(chan struct{})
-	go func() {
-		started.Wait()
-		close(allStarted)
-	}()
-	select {
-	case <-allStarted:
-	case <-time.After(5 * time.Second):
-		close(release)
-		<-done
-		t.Fatal("parallel fail-fast fields did not start")
-	}
-	close(release)
-	select {
-	case errs := <-done:
-		var messages []string
-		for _, err := range errs {
-			messages = append(messages, err.Message)
-		}
-		first := []string{"first-1", "first-2"}
-		second := []string{"second-1", "second-2", "second-3"}
-		if !slices.Equal(messages, first) && !slices.Equal(messages, second) {
-			t.Errorf("parallel fail-fast errors = %v, want one complete function result", messages)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("parallel fail-fast validation did not finish")
-	}
-	if pendingCalled {
-		t.Error("a pending function ran after a concurrent failure")
-	}
-}
-
-func TestParallelStopAfterFirstFailureValid(t *testing.T) {
-	v := New(WithErrorMode(StopAfterFirstFailure))
-	var calls atomic.Int32
-	configureParallel(v, func(b Configurator[validationModeModel], m *validationModeModel) {
-		for _, field := range []*shared.Field[string]{b.Field(&m.First), b.Field(&m.Second)} {
-			field.Check(func(v string) bool {
-				calls.Add(1)
-				return v != ""
-			}, "required")
-		}
-	})
-	if errs := v.ValidateTyped(context.Background(), &validationModeModel{First: "okay", Second: "okay"}); len(errs) != 0 {
-		t.Errorf("valid parallel fail-fast object returned %v", errs)
-	}
-	if got := calls.Load(); got != 2 {
-		t.Errorf("valid parallel fail-fast called %d functions, want 2", got)
 	}
 }
 
@@ -374,63 +178,21 @@ func TestStopAfterFirstFailureWithoutRules(t *testing.T) {
 func BenchmarkErrorMode(b *testing.B) {
 	tests := []struct {
 		name      string
-		parallel  bool
 		errorMode ErrorMode
 	}{
 		{name: "collect"},
-		{name: "parallel", parallel: true},
 		{name: "first-failure", errorMode: StopAfterFirstFailure},
-		{name: "parallel-first-failure", parallel: true, errorMode: StopAfterFirstFailure},
 	}
 	for _, test := range tests {
 		b.Run(test.name, func(b *testing.B) {
 			v := New(WithErrorMode(test.errorMode))
 			Configure[validationModeModel](v, func(c Configurator[validationModeModel], m *validationModeModel) {
-				if test.parallel {
-					c.Parallel()
-				}
 				c.Field(&m.First).Check(func(v string) bool { return v != "" }, "first-required").
 					Check(func(v string) bool { return len(v) >= 3 }, "first-min")
 				c.Field(&m.Second).Check(func(v string) bool { return v != "" }, "second-required").
 					Check(func(v string) bool { return len(v) >= 3 }, "second-min")
 			})
 			obj := &validationModeModel{}
-			b.ReportAllocs()
-			for b.Loop() {
-				_ = v.Validate(context.Background(), obj)
-			}
-		})
-	}
-}
-
-func BenchmarkParallelValidation(b *testing.B) {
-	tests := []struct {
-		name     string
-		parallel bool
-	}{
-		{name: "sequential"},
-		{name: "parallel", parallel: true},
-	}
-	for _, test := range tests {
-		b.Run(test.name, func(b *testing.B) {
-			v := New()
-			Configure[validationModeModel](v, func(c Configurator[validationModeModel], m *validationModeModel) {
-				if test.parallel {
-					c.Parallel()
-				}
-				check := func(v string) bool {
-					sum := 0
-					for i := 0; i < 100000; i++ {
-						sum += i * len(v)
-					}
-					return sum >= 0
-				}
-				c.Field(&m.First).Check(check, "first")
-				c.Field(&m.Second).Check(check, "second")
-				c.Field(&m.Third).Check(check, "third")
-				c.Field(&m.Fourth).Check(check, "fourth")
-			})
-			obj := &validationModeModel{First: "okay", Second: "okay", Third: "okay", Fourth: "okay"}
 			b.ReportAllocs()
 			for b.Loop() {
 				_ = v.Validate(context.Background(), obj)
