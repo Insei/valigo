@@ -14,7 +14,7 @@ type ValidationFn func(ctx context.Context, h Helper, obj any, errs []Error) []E
 
 // checkFn checks a single value: a struct field or a slice element, obj is the validated object.
 // v is nil when the value is absent, i.e. a nil pointer field or a field of a nil nested struct.
-type checkFn[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error
+type checkFn[T any] func(ctx context.Context, obj any, v *T, errs []Error) []Error
 
 // Fields resolves a pointer to a field of the model of the configured struct to the field, it panics for other pointers.
 type Fields func(fieldPtr any) fmap.Field
@@ -67,7 +67,7 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 // CheckMsg adds a rule that fails with msg when ok returns false. Absent values are skipped.
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 		if v == nil || ok(*v) {
 			return errs
 		}
@@ -85,7 +85,7 @@ func (f *Field[T]) Required(ok func(v T) bool, localeKey string) *Field[T] {
 // RequiredMsg adds a rule that fails with msg when the value is absent or ok returns false.
 func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 		if v != nil && ok(*v) {
 			return errs
 		}
@@ -99,7 +99,7 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 	if f.schema.modified != nil {
 		*f.schema.modified = true
 	}
-	f.add(func(_ context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
+	f.add(func(_ context.Context, _ any, v *T, errs []Error) []Error {
 		if v != nil {
 			fn(v)
 		}
@@ -111,7 +111,7 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 // Custom adds a user defined rule. Absent values are skipped.
 func (f *Field[T]) Custom(fn func(ctx context.Context, h *FieldCustomHelper, value T) []Error) *Field[T] {
 	customHelper := NewFieldCustomHelper(f.field, f.h)
-	f.add(func(ctx context.Context, _ Helper, _ any, v *T, errs []Error) []Error {
+	f.add(func(ctx context.Context, _ any, v *T, errs []Error) []Error {
 		if v == nil {
 			return errs
 		}
@@ -136,7 +136,7 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 	msg = msg.with("field", f.h.FieldLocation(otherField))
 	plan := newErrorPlan[T](f.h, field, msg)
 	get := valueGetter[U](otherField)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 		if v == nil {
 			return errs
 		}
@@ -156,11 +156,11 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 	}
 	add := f.add
 	return &Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(fn checkFn[T]) {
-		add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		add(func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 			if v == nil || !cond(ctx, *v) {
 				return errs
 			}
-			return fn(ctx, h, obj, v, errs)
+			return fn(ctx, obj, v, errs)
 		})
 	}}
 }
@@ -177,12 +177,12 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 			alts[i] = append(alts[i], fn)
 		}})
 	}
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+	f.add(func(ctx context.Context, obj any, v *T, errs []Error) []Error {
 		n, first := len(errs), len(errs)
 		for i, checks := range alts {
 			start := len(errs)
 			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
+				errs = check(ctx, obj, v, errs)
 			}
 			if len(errs) == start {
 				clear(errs[n:start])
@@ -219,7 +219,7 @@ func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			v := get(obj)
 			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
+				errs = check(ctx, obj, v, errs)
 			}
 			return errs
 		})
