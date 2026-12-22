@@ -27,7 +27,7 @@
     
     
       
-        <title>AEZA benchmark runners - valigo</title>
+        <title>Performance benchmark runner - valigo</title>
       
     
     
@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#benchmark-runners" class="md-skip">
+        <a href="#performance-benchmark-runner" class="md-skip">
           Skip to content
         </a>
       
@@ -116,7 +116,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              AEZA benchmark runners
+              Performance benchmark runner
             
           </span>
         </div>
@@ -563,7 +563,7 @@
   <span class="md-ellipsis">
     
   
-    AEZA benchmark runners
+    Performance benchmark runner
   
 
     
@@ -581,7 +581,7 @@
   <span class="md-ellipsis">
     
   
-    AEZA benchmark runners
+    Performance benchmark runner
   
 
     
@@ -607,10 +607,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#aeza-ephemeral-runner" class="md-nav__link">
+  <a href="#run-a-benchmark" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AEZA ephemeral runner
+        Run a benchmark
       
     </span>
   </a>
@@ -618,32 +618,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#github-configuration" class="md-nav__link">
+  <a href="#configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        GitHub configuration
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#lifecycle" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Lifecycle
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#dedicated-performance-benchmark-runner" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dedicated performance benchmark runner
+        Configuration
       
     </span>
   </a>
@@ -1746,10 +1724,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#aeza-ephemeral-runner" class="md-nav__link">
+  <a href="#run-a-benchmark" class="md-nav__link">
     <span class="md-ellipsis">
       
-        AEZA ephemeral runner
+        Run a benchmark
       
     </span>
   </a>
@@ -1757,32 +1735,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#github-configuration" class="md-nav__link">
+  <a href="#configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        GitHub configuration
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#lifecycle" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Lifecycle
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#dedicated-performance-benchmark-runner" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dedicated performance benchmark runner
+        Configuration
       
     </span>
   </a>
@@ -1825,49 +1781,21 @@
   
 
 
-<h1 id="benchmark-runners">Benchmark runners<a class="headerlink" href="#benchmark-runners" title="Permanent link">&para;</a></h1>
-<p>The benchmark workflows run the complete GoValidBench suite and open a pull request with the generated page and versioned results. Every run remeasures every configured version; old versions remain in <code>benchmarks/results</code>.</p>
-<h2 id="aeza-ephemeral-runner">AEZA ephemeral runner<a class="headerlink" href="#aeza-ephemeral-runner" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>Actions → AEZA benchmarks → Run workflow</strong> starts a manual full run.</li>
-<li>The optional <code>valigo_version</code> input adds a prerelease measurement of valigo from <code>main</code>, stored under that exact version. Set it to the next tag, review and merge the result PR, then create that tag. Existing versions remain unchanged.</li>
-</ul>
-<p>Only the trusted <code>main</code> branch is checked out for benchmarking. Pull requests do not start VMs. Releases do not trigger another measurement, so a reviewed prerelease result is not overwritten by a second run.</p>
-<h2 id="github-configuration">GitHub configuration<a class="headerlink" href="#github-configuration" title="Permanent link">&para;</a></h2>
-<p>Add two repository secrets:</p>
-<ul>
-<li><code>AEZA_API_KEY</code> — an AEZA API v2 key with permission to order and delete servers.</li>
-<li><code>RUNNER_GITHUB_TOKEN</code> — a fine-grained GitHub token with <strong>Administration: read and write</strong> on <code>Insei/valigo</code>, used to register and deregister self-hosted runners. It must also have permission to create pull requests with the generated benchmark results.</li>
-</ul>
-<p>Optional repository variables:</p>
-<ul>
-<li><code>AEZA_PRODUCT_ID</code> — default <code>150</code> (<code>MSK-3</code>: 4 dedicated vCPU, 8 GB RAM, 120 GB disk).</li>
-<li><code>AEZA_OS</code> — default <code>debian_12</code>.</li>
-</ul>
-<p>Run <code>python3 scripts/aeza_runner.py products</code> to inspect other currently available VPS plans. Choose a dedicated CPU plan for publication-quality measurements.</p>
-<h2 id="lifecycle">Lifecycle<a class="headerlink" href="#lifecycle" title="Permanent link">&para;</a></h2>
-<ol>
-<li><code>provision</code> checks the provisioner tests, creates an hourly VM with auto-renewal disabled and registers a one-job runner.</li>
-<li><code>benchmark</code> installs nothing on a shared machine: it runs on the fresh VM, executes <code>scripts/bench-site.sh --latest --refresh</code>, optionally measures <code>valigo_version</code> from the valigo checkout, uploads artifacts and opens a result PR.</li>
-<li><code>cleanup</code> runs with <code>always()</code>, deregisters the runner and deletes the VM and temporary SSH key.</li>
-</ol>
-<p>The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.</p>
-<p>Temporary AEZA read and delete failures are retried. If an SSH key creation response is lost, the provisioner looks up the key by its unique name before retrying, and removes any such key when provisioning fails.</p>
-<h2 id="dedicated-performance-benchmark-runner">Dedicated performance benchmark runner<a class="headerlink" href="#dedicated-performance-benchmark-runner" title="Permanent link">&para;</a></h2>
-<p>The <code>Performance benchmarks</code> workflow runs the same suite on a persistent self-hosted runner with reserved physical CPUs and a fixed CPU frequency. It supports the same <code>valigo_version</code> input and produces the same artifacts and result PRs. It does not provision or delete infrastructure and has a 90-minute benchmark timeout.</p>
-<p>The runner uses the <code>valigo-performance-bench</code> label and must have Go, Node.js and the benchmark dependencies installed before the workflow is started. Only the trusted <code>main</code> branch is checked out, and only manual runs are accepted. The runner's registration and benchmark jobs must remain restricted to this repository and workflow.</p>
+<h1 id="performance-benchmark-runner">Performance benchmark runner<a class="headerlink" href="#performance-benchmark-runner" title="Permanent link">&para;</a></h1>
+<p>The <strong>Performance benchmarks</strong> workflow runs GoValidBench on a persistent self-hosted runner with reserved physical CPUs and a fixed CPU frequency. It uploads the generated page and versioned results as artifacts and opens a result pull request when they change.</p>
+<h2 id="run-a-benchmark">Run a benchmark<a class="headerlink" href="#run-a-benchmark" title="Permanent link">&para;</a></h2>
+<p>Use <strong>Actions → Performance benchmarks → Run workflow</strong>. Only the trusted <code>main</code> branch is checked out, and only manual runs are accepted. Pull requests and releases do not start this workflow automatically.</p>
+<p>By default the runner discovers the latest release of every library. It measures only new, missing or outdated versions; an existing result is reused when its adapter, inputs and environment fingerprints still match. This keeps the accepted history stable and makes incremental runs faster.</p>
+<p>The optional <code>valigo_version</code> input additionally measures valigo from the current <code>main</code> checkout through a local module replacement. This measurement always refreshes and overwrites that exact version, even when cached results already exist. To publish a prerelease result, set the next tag, review and merge the result PR, then create the tag. Other versions remain unchanged.</p>
+<p>The benchmark job has a 90-minute timeout and does not provision or delete infrastructure.</p>
+<h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
+<p>The runner uses the <code>valigo-performance-bench</code> label and must have Go, Node.js and the benchmark dependencies installed before the workflow is started. Its registration and benchmark jobs must remain restricted to this repository and workflow.</p>
+<p>The <code>RUNNER_GITHUB_TOKEN</code> repository secret is used to open result pull requests. It needs permission to create branches and pull requests in <code>Insei/valigo</code>; administration permission is also needed when registering or deregistering self-hosted runners.</p>
 <h2 id="local-checks">Local checks<a class="headerlink" href="#local-checks" title="Permanent link">&para;</a></h2>
-<p>Put local credentials in the repository root's <code>.env</code>; Git ignores that file. Do not commit it.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">AEZA_API_KEY</span><span class="o">=</span>...
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">RUNNER_GITHUB_TOKEN</span><span class="o">=</span>...
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nv">AEZA_PRODUCT_ID</span><span class="o">=</span><span class="m">150</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nv">AEZA_OS</span><span class="o">=</span>debian_12
+<p>Run the standard project checks after changing the workflow or benchmark scripts:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>go<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-race<span class="w"> </span>./...
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </span></code></pre></div>
-<p>Then run:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python3<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>scripts<span class="w"> </span>-p<span class="w"> </span><span class="s1">'test_*.py'</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>python3<span class="w"> </span>scripts/aeza_runner.py<span class="w"> </span>products
-</span></code></pre></div>
-<p><code>create</code> and <code>delete</code> are real paid operations. <code>create</code> orders a VM, and <code>delete</code> uses <code>AEZA_SERVICE_ID</code>, <code>AEZA_SSH_KEY_ID</code> and <code>RUNNER_NAME</code> from the corresponding create output.</p>
 
 
 
