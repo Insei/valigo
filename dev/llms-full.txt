@@ -232,6 +232,10 @@ go test -run XXX -bench . -benchmem -cpu 1 -count 6
 
 Every pull request gets a comment with the benchmarks of the core compared with the target branch by benchstat, the `bench-diff` workflow.
 
+# Upgrading to v0.3.0
+
+`Configurator.Parallel` is removed. Concurrent calls to `Validate` and `ValidateTyped` on the same configured validator remain supported. For sufficiently heavy independent work, use a struct or field `Custom` rule and manage its concurrency explicitly, for example with `errgroup`. Ordinary validation remains sequential and keeps configuration order.
+
 # Upgrading from v0.0.x
 
 Rules are still configured by pointers to the fields of the model, but the configurator is typed now and knows nothing about the types of the values: a field is converted to the configurator of its type by `As`. Go 1.27 is required.
@@ -374,20 +378,6 @@ v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
 ```
 
 The stop applies between the configured validation functions. Every error returned by the first failed function is kept: a field, collection, `Or` or `Custom` can return several errors. Rules and conditions within that function execute normally. A false `When` condition only skips its function and doesn't stop the remaining fields.
-
-`Parallel()` enables concurrent execution for one configured struct and can be combined with either error mode:
-
-```go
-v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
-valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-    b.Parallel()
-    b.Field(&u.Name).As(str.Of).Required()
-})
-```
-
-With `CollectErrors`, results retain configuration order. With `StopAfterFirstFailure`, the first observed failed function wins; already running functions finish, pending functions are skipped, and the winner's complete error list is returned. Rules within a field remain sequential.
-
-Rule predicates, custom rules and struct-level `When` conditions must be safe for concurrent use. Fields must not modify values read by other fields, including through `Modify`, `CheckWith` or struct-level `When`. Parallel scheduling usually slows down lightweight validation, but can substantially speed up sufficiently heavy independent rules.
 
 ## Configure
 
@@ -1935,7 +1925,7 @@ type Error struct {
 v := valigo.New(valigo.WithErrorFields(PlainErrorFields))
 ```
 
-`ValidateTyped` returns errors with `Message` and `Location`; value, code and params are not stored. `Error()` returns `message (Location)` without a value. `Validate` converts them to compact human-readable errors without retaining an intermediate typed slice. Plain mode can be combined with parallel validation and either error mode.
+`ValidateTyped` returns errors with `Message` and `Location`; value, code and params are not stored. `Error()` returns `message (Location)` without a value. `Validate` converts them to compact human-readable errors without retaining an intermediate typed slice. Plain mode can be combined with either error mode.
 
 Custom transformers receive the same plain errors. The `problem` and huma integrations need field metadata and therefore need the default typed mode. Custom code that directly constructs `shared.Error` controls the fields of those literals itself.
 

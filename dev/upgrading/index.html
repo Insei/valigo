@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#upgrading-from-v00x" class="md-skip">
+        <a href="#upgrading-to-v030" class="md-skip">
           Skip to content
         </a>
       
@@ -584,24 +584,6 @@
         
       
       
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrading from v0.0.x
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -618,36 +600,6 @@
   
 
       </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#behavior-changes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Behavior changes
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
       
     </li>
   
@@ -1695,25 +1647,6 @@
     
   
   
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#behavior-changes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Behavior changes
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
 </nav>
                   </div>
                 </div>
@@ -1737,6 +1670,8 @@
   
 
 
+<h1 id="upgrading-to-v030">Upgrading to v0.3.0<a class="headerlink" href="#upgrading-to-v030" title="Permanent link">&para;</a></h1>
+<p><code>Configurator.Parallel</code> is removed. Concurrent calls to <code>Validate</code> and <code>ValidateTyped</code> on the same configured validator remain supported. For sufficiently heavy independent work, use a struct or field <code>Custom</code> rule and manage its concurrency explicitly, for example with <code>errgroup</code>. Ordinary validation remains sequential and keeps configuration order.</p>
 <h1 id="upgrading-from-v00x">Upgrading from v0.0.x<a class="headerlink" href="#upgrading-from-v00x" title="Permanent link">&para;</a></h1>
 <p>Rules are still configured by pointers to the fields of the model, but the configurator is typed now and knows nothing about the types of the values: a field is converted to the configurator of its type by <code>As</code>. Go 1.27 is required.</p>
 <table>
