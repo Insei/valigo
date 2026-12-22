@@ -18,19 +18,24 @@ const (
 
 // MapFieldConfigurator configures rules for a map field: the map itself, its keys and its values.
 type MapFieldConfigurator[K comparable, V any] struct {
-	field  fmap.Field
-	h      Helper
-	fields Fields
-	get    func(obj any) *map[K]V
-	add    func(fn ValidationFn)
-	schema constraints
+	field     fmap.Field
+	h         Helper
+	fields    Fields
+	get       func(obj any) *map[K]V
+	add       func(fn ValidationFn)
+	stopField bool
+	schema    constraints
 }
 
 // NewMapFieldConfigurator creates a MapFieldConfigurator for the field of type map[K]V,
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
-func NewMapFieldConfigurator[K comparable, V any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *MapFieldConfigurator[K, V] {
-	return &MapFieldConfigurator[K, V]{field: field, h: h, fields: fields, get: valueGetter[map[K]V](field), add: add,
+func NewMapFieldConfigurator[K comparable, V any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, stopField ...bool) *MapFieldConfigurator[K, V] {
+	stop := len(stopField) > 0 && stopField[0]
+	if stop {
+		add = stopValidationSource(add)
+	}
+	return &MapFieldConfigurator[K, V]{field: field, h: h, fields: fields, get: valueGetter[map[K]V](field), add: add, stopField: stop,
 		schema: newConstraints(describe, field)}
 }
 
@@ -102,7 +107,7 @@ func (m *MapFieldConfigurator[K, V]) When(whenFn func(ctx context.Context, value
 		return m
 	}
 	add, get := m.add, m.get
-	return &MapFieldConfigurator[K, V]{field: m.field, h: m.h, fields: m.fields, get: get, add: func(fn ValidationFn) {
+	return &MapFieldConfigurator[K, V]{field: m.field, h: m.h, fields: m.fields, get: get, stopField: m.stopField, add: func(fn ValidationFn) {
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			var v map[K]V
 			if p := get(obj); p != nil {
@@ -118,7 +123,7 @@ func (m *MapFieldConfigurator[K, V]) When(whenFn func(ctx context.Context, value
 
 // EachKey configures rules applied to every key of the map, the location of an error is Labels[key].
 func (m *MapFieldConfigurator[K, V]) EachKey(fn func(key *Field[K])) *MapFieldConfigurator[K, V] {
-	fn(&Field[K]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(k K, _ V) K { return k }),
+	fn(&Field[K]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(k K, _ V) K { return k }, m.stopField),
 		schema: m.schema.child(PathPropertyNames)})
 	return m
 }
@@ -127,7 +132,7 @@ func (m *MapFieldConfigurator[K, V]) EachKey(fn func(key *Field[K])) *MapFieldCo
 // The values of a map aren't addressable: Modify rules, e.g. Trim, change a copy that is checked by the next rules,
 // the map keeps the original value.
 func (m *MapFieldConfigurator[K, V]) EachValue(fn func(value *Field[V])) *MapFieldConfigurator[K, V] {
-	fn(&Field[V]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(_ K, v V) V { return v }),
+	fn(&Field[V]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(_ K, v V) V { return v }, m.stopField),
 		schema: m.schema.child(PathAdditionalProperties)})
 	return m
 }
@@ -135,7 +140,7 @@ func (m *MapFieldConfigurator[K, V]) EachValue(fn func(value *Field[V])) *MapFie
 // mapSource applies checks to the keys or the values of the map read by get, pick selects the checked one.
 // All checks are registered as a single validation function. The checked value is copied to a pooled slot,
 // so valid maps are validated without allocations. Errors are sorted by location, the order of a map is random.
-func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T) func(fn checkFn[T]) {
+func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T, stopField bool) func(fn checkFn[T]) {
 	var checks []checkFn[T]
 	slots := &sync.Pool{New: func() any { return new(T) }}
 	return func(fn checkFn[T]) {
@@ -143,20 +148,31 @@ func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj a
 		if len(checks) > 1 {
 			return
 		}
-		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+		add(mapValidation(&checks, get, pick, slots, stopField))
+	}
+}
+
+func mapValidation[K comparable, V, T any](checks *[]checkFn[T], get func(obj any) *map[K]V, pick func(k K, v V) T, slots *sync.Pool, stopField bool) ValidationFn {
+	if stopField {
+		return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
 			m := get(obj)
 			if m == nil {
 				return errs
 			}
 			slot, start := slots.Get().(*T), len(errs)
+		elements:
 			for k, v := range *m {
 				*slot = pick(k, v)
-				n := len(errs)
-				for _, check := range checks {
+				for _, check := range *checks {
+					checkStart := len(errs)
 					errs = check(ctx, h, obj, slot, errs)
-				}
-				for j := n; j < len(errs); j++ {
-					errs[j].Location += "[" + fmt.Sprint(k) + "]"
+					if len(errs) > checkStart {
+						suffix := "[" + fmt.Sprint(k) + "]"
+						for j := checkStart; j < len(errs); j++ {
+							errs[j].Location += suffix
+						}
+						break elements
+					}
 				}
 			}
 			var zero T
@@ -164,6 +180,28 @@ func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj a
 			slots.Put(slot)
 			slices.SortStableFunc(errs[start:], func(a, b Error) int { return cmp.Compare(a.Location, b.Location) })
 			return errs
-		})
+		}
+	}
+	return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+		m := get(obj)
+		if m == nil {
+			return errs
+		}
+		slot, start := slots.Get().(*T), len(errs)
+		for k, v := range *m {
+			*slot = pick(k, v)
+			n := len(errs)
+			for _, check := range *checks {
+				errs = check(ctx, h, obj, slot, errs)
+			}
+			for j := n; j < len(errs); j++ {
+				errs[j].Location += "[" + fmt.Sprint(k) + "]"
+			}
+		}
+		var zero T
+		*slot = zero
+		slots.Put(slot)
+		slices.SortStableFunc(errs[start:], func(a, b Error) int { return cmp.Compare(a.Location, b.Location) })
+		return errs
 	}
 }

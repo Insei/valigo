@@ -30,17 +30,19 @@ type Field[T any] struct {
 	// conversions and for slice elements
 	root func(fn ValidationFn)
 	// rootDescribe describes the constraints of the struct field itself for SlicePtr
-	rootDescribe Describe
-	schema       constraints
+	rootDescribe  Describe
+	rootStopField bool
+	schema        constraints
 }
 
 // NewValueField creates a Field for the struct field of type T or *T,
 // named types with the same underlying layout are allowed.
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
-func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *Field[T] {
-	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field)), root: add,
-		rootDescribe: describe, schema: newConstraints(describe, field)}
+func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, stopField ...bool) *Field[T] {
+	stop := len(stopField) > 0 && stopField[0]
+	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field), stop), root: add,
+		rootDescribe: describe, rootStopField: stop, schema: newConstraints(describe, field)}
 }
 
 // newConstraints returns the constraints of the struct field, describe can be nil.
@@ -209,17 +211,54 @@ func Getter[T any](field fmap.Field) func(obj any) *T {
 
 // fieldSource applies checks to the struct field value read by get.
 // All checks of the field are registered as a single validation function, so the value is read once.
-func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn checkFn[T]) {
+func fieldValidation[T any](checks *[]checkFn[T], get func(obj any) *T, stopField bool) ValidationFn {
+	if stopField {
+		return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+			v := get(obj)
+			for _, check := range *checks {
+				start := len(errs)
+				errs = check(ctx, h, obj, v, errs)
+				if len(errs) > start {
+					break
+				}
+			}
+			return errs
+		}
+	}
+	return func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
+		v := get(obj)
+		for _, check := range *checks {
+			errs = check(ctx, h, obj, v, errs)
+		}
+		return errs
+	}
+}
+
+func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T, stopField bool) func(fn checkFn[T]) {
 	var checks []checkFn[T]
 	return func(fn checkFn[T]) {
 		checks = append(checks, fn)
 		if len(checks) > 1 {
 			return
 		}
+		add(fieldValidation(&checks, get, stopField))
+	}
+}
+
+func stopValidationSource(add func(fn ValidationFn)) func(fn ValidationFn) {
+	var checks []ValidationFn
+	return func(fn ValidationFn) {
+		checks = append(checks, fn)
+		if len(checks) > 1 {
+			return
+		}
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			v := get(obj)
 			for _, check := range checks {
-				errs = check(ctx, h, obj, v, errs)
+				start := len(errs)
+				errs = check(ctx, h, obj, errs)
+				if len(errs) > start {
+					break
+				}
 			}
 			return errs
 		})

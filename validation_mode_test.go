@@ -182,6 +182,7 @@ func BenchmarkErrorMode(b *testing.B) {
 	}{
 		{name: "collect"},
 		{name: "first-failure", errorMode: StopAfterFirstFailure},
+		{name: "field-failure", errorMode: StopFieldAfterFirstFailure},
 	}
 	for _, test := range tests {
 		b.Run(test.name, func(b *testing.B) {
