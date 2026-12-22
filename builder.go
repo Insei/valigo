@@ -20,12 +20,11 @@ type Configurator[T any] struct {
 
 // builder holds the configuration state shared by Configurator copies.
 type builder[T any] struct {
-	v        *Validator
-	obj      *T
-	fields   fmap.Storage
-	rules    *[]shared.ValidationFn
-	parallel *bool
-	when     func(ctx context.Context, obj *T) bool
+	v      *Validator
+	obj    *T
+	fields fmap.Storage
+	rules  *validationPlan
+	when   func(ctx context.Context, obj *T) bool
 }
 
 // field returns the model field by the pointer to it.
@@ -48,7 +47,7 @@ func (c Configurator[T]) add(fn shared.ValidationFn) {
 			return inner(ctx, h, obj, errs)
 		}
 	}
-	*c.b.rules = append(*c.b.rules, fn)
+	c.b.rules.add(fn)
 }
 
 // describe returns the registration of the constraints of the rules of T, nil under the struct level When:
@@ -106,7 +105,7 @@ var structHelpers = sync.Pool{New: func() any { return new(structHelper) }}
 // Fields must not modify values read by other fields, including through Modify, CheckWith or struct-level When.
 // With StopAfterFirstFailure, the first observed failed function wins; running functions finish and pending functions are skipped.
 func (c Configurator[T]) Parallel() {
-	*c.b.parallel = true
+	c.b.rules.parallel = true
 }
 
 // Custom adds a custom validation function on the whole struct.
