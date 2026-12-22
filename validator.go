@@ -5,10 +5,8 @@ import (
 	"context"
 	"maps"
 	"reflect"
-	"runtime"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"unsafe"
 
 	"github.com/insei/fmap/v3"
@@ -91,7 +89,6 @@ func transformPlainErrors(errs []shared.Error) []error {
 
 type validationPlan struct {
 	validators []shared.ValidationFn
-	parallel   bool
 }
 
 func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
@@ -99,101 +96,6 @@ func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
 		for _, validator := range validators {
 			errs = validator(ctx, h, obj, errs)
 		}
-		return errs
-	}
-}
-
-// parallelBuffers reuses the per-field buffer slots of concurrent validations.
-var parallelBuffers = sync.Pool{New: func() any { return new([]*[]shared.Error) }}
-
-func parallelPipeline(validators []shared.ValidationFn) shared.ValidationFn {
-	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
-		if len(validators) == 0 {
-			return errs
-		}
-		slots := parallelBuffers.Get().(*[]*[]shared.Error)
-		if cap(*slots) < len(validators) {
-			*slots = make([]*[]shared.Error, len(validators))
-		}
-		results := (*slots)[:len(validators)]
-		var next atomic.Uint64
-		var wg sync.WaitGroup
-		for range min(len(validators), runtime.GOMAXPROCS(0)) {
-			wg.Go(func() {
-				for {
-					i := int(next.Add(1)) - 1
-					if i >= len(validators) {
-						return
-					}
-					buf := errBuffers.Get().(*[]shared.Error)
-					*buf = validators[i](ctx, h, obj, (*buf)[:0])
-					results[i] = buf
-				}
-			})
-		}
-		wg.Wait()
-		for i, buf := range results {
-			errs = append(errs, (*buf)...)
-			clear(*buf)
-			*buf = (*buf)[:0]
-			errBuffers.Put(buf)
-			results[i] = nil
-		}
-		*slots = results
-		parallelBuffers.Put(slots)
-		return errs
-	}
-}
-
-func parallelFirstFailurePipeline(validators []shared.ValidationFn) shared.ValidationFn {
-	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
-		if len(validators) == 0 {
-			return errs
-		}
-		slots := parallelBuffers.Get().(*[]*[]shared.Error)
-		if cap(*slots) < len(validators) {
-			*slots = make([]*[]shared.Error, len(validators))
-		}
-		results := (*slots)[:len(validators)]
-		var next atomic.Uint64
-		var winner atomic.Int64
-		winner.Store(-1)
-		var wg sync.WaitGroup
-		for range min(len(validators), runtime.GOMAXPROCS(0)) {
-			wg.Go(func() {
-				for {
-					i := int(next.Add(1)) - 1
-					if i >= len(validators) {
-						return
-					}
-					buf := errBuffers.Get().(*[]shared.Error)
-					*buf = validators[i](ctx, h, obj, (*buf)[:0])
-					results[i] = buf
-					if len(*buf) > 0 {
-						winner.CompareAndSwap(-1, int64(i))
-					}
-					if winner.Load() >= 0 {
-						return
-					}
-				}
-			})
-		}
-		wg.Wait()
-		failed := int(winner.Load())
-		for i, buf := range results {
-			if buf == nil {
-				continue
-			}
-			if i == failed {
-				errs = append(errs, (*buf)...)
-			}
-			clear(*buf)
-			*buf = (*buf)[:0]
-			errBuffers.Put(buf)
-			results[i] = nil
-		}
-		*slots = results
-		parallelBuffers.Put(slots)
 		return errs
 	}
 }
@@ -302,12 +204,7 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	b := &builder[T]{v: v, obj: model, fields: fields, rules: plan}
 	fn(Configurator[T]{b: b}, model)
 	pipeline := sequentialPipeline
-	switch {
-	case plan.parallel && v.errorMode == StopAfterFirstFailure:
-		pipeline = parallelFirstFailurePipeline
-	case plan.parallel:
-		pipeline = parallelPipeline
-	case v.errorMode == StopAfterFirstFailure:
+	if v.errorMode == StopAfterFirstFailure {
 		pipeline = firstFailurePipeline
 	}
 	v.validators[t] = pipeline(plan.validators)
