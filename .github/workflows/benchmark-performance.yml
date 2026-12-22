@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       valigo_version:
-        description: "Optional valigo version to measure from main before release, e.g. v0.2.3"
+        description: "Optional valigo version to measure from main before release, e.g. v0.3.0"
         required: false
         type: string
 
@@ -18,17 +18,17 @@ concurrency:
 
 jobs:
   benchmark:
-    name: Measure every version on the performance benchmark runner
+    name: Measure new and changed versions on the performance benchmark runner
     runs-on: valigo-performance-bench
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
-      - name: Run the complete benchmark suite
+      - name: Run the incremental benchmark suite
         env:
           VALIGO_VERSION: ${{ inputs.valigo_version }}
-        run: scripts/bench-site.sh --latest --refresh
+        run: scripts/bench-site.sh --latest
       - name: Upload benchmark results
         uses: actions/upload-artifact@v7
         with:
@@ -55,4 +55,4 @@ jobs:
           git push origin "$branch"
           gh pr create --base main --head "$branch" \
             --title "chore: update benchmark results" \
-            --body "Automated full benchmark run on the dedicated performance benchmark runner. Workflow: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            --body "Automated incremental benchmark run on the dedicated performance benchmark runner. Workflow: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
