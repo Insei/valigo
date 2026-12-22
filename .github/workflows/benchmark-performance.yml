@@ -30,7 +30,7 @@ jobs:
           VALIGO_VERSION: ${{ inputs.valigo_version }}
         run: scripts/bench-site.sh --latest --refresh
       - name: Upload benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: performance-benchmarks-${{ github.run_id }}
           path: |
