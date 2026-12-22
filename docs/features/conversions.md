@@ -6,14 +6,14 @@ The configurator knows nothing about the types of the values. It has two methods
 - `b.Slice(&m.X)` returns `*shared.SliceFieldConfigurator[E]` of a `[]E` field, with the rules of the slice itself: `Required`, `MinLen`, `MaxLen`, `Custom`, `When` and `Each`;
 - `b.Map(&m.X)` returns `*shared.MapFieldConfigurator[K, V]` of a `map[K]V` field, with the rules of the map itself, `EachKey` and `EachValue`, see [Maps](maps.md).
 
-`As` converts a base configurator to the configurator of its type. A conversion is a function with a type constraint, so a conversion that doesn't fit the field doesn't compile:
+`As` converts a base configurator to the configurator of its type. The root `valigo` package catalogs the core conversions, so an IDE can suggest them after `valigo.`. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.
 
 ```go
-b.Field(&u.Name).As(str.Of).Required()       // string
-b.Field(&u.Discount).As(num.Ptr).Max(50)     // *int
+b.Field(&u.Name).As(valigo.String).Required()     // string
+b.Field(&u.Discount).As(valigo.NumberPtr).Max(50) // *int
 b.Slice(&u.Tags).MaxLen(5).As(str.Slice).Email()
 
-b.Field(&u.Age).As(str.Of)
+b.Field(&u.Age).As(valigo.String)
 // int does not satisfy ~string | *string (int missing in ~string | *string)
 ```
 
@@ -21,12 +21,12 @@ b.Field(&u.Age).As(str.Of)
 
 | Conversion | Fields | Configurator |
 |---|---|---|
-| `str.Of` | `string`, `*string`, named strings | [strings](strings.md) |
-| `num.Of` | numbers and named numbers | [numbers](numbers.md) |
+| `valigo.String` | `string`, `*string`, named strings | [strings](strings.md) |
+| `valigo.Number` | numbers and named numbers | [numbers](numbers.md) |
 | `num.Slice` | `Slice` of numbers | [slices](slices.md) with the number rules of elements |
-| `num.Ptr` | pointers to numbers | [numbers](numbers.md), `Required` checks only that the pointer isn't nil |
-| `timex.Of` | `time.Time`, `*time.Time` | [time](time.md) |
-| `eq.Of`, `eq.Ptr` | any `comparable` type and pointers to it: enums, `bool` | [comparable values](values.md) |
+| `valigo.NumberPtr` | pointers to numbers | [numbers](numbers.md), `Required` checks only that the pointer isn't nil |
+| `valigo.Time` | `time.Time`, `*time.Time` | [time](time.md) |
+| `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable` type and pointers to it: enums, `bool` | [comparable values](values.md) |
 | `vuuid.Of` | `uuid.UUID`, `*uuid.UUID` of `github.com/google/uuid` | [uuid](uuid.md), the separate module `github.com/insei/valigo/rules/uuid` |
 | `str.Slice` | `Slice` of strings, `*string` or named strings | [slices](slices.md) with the string rules of elements |
 | `timex.Slice` | `Slice` of `time.Time`, `*time.Time` | [slices](slices.md) with the time rules of elements |
@@ -34,7 +34,9 @@ b.Field(&u.Age).As(str.Of)
 | `vuuid.Slice` | `Slice` of `uuid.UUID`, `*uuid.UUID` | [slices](slices.md) with the uuid rules of elements |
 | `shared.SlicePtr` | `Field` of `*[]E` | the slice configurator, a nil pointer is absent |
 
-The elements of a slice are converted in `Each`: `b.Slice(&m.Sizes).Each(func(e *shared.Field[int]) { e.As(num.Of).Min(1) })`.
+The elements of a slice are converted in `Each`: `b.Slice(&m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })`.
+
+The rule packages continue to expose their underlying conversions, such as `str.Of`, `num.Of` and `timex.Of`. The root catalog delegates to them without adding runtime work.
 
 ## The base rules
 

@@ -23,7 +23,7 @@ The rules of the configurator check **the slice itself**, the rules inside `Each
 | `MaxLen(n)` | the slice has more than `n` elements | Cannot contain more than %d elements |
 | `Each(fn)` | — | `fn` configures the rules of the elements |
 
-`Trim`, `Regexp` and `Email` of `str.Slice` and `AnyOf` of `uuid.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(num.Ptr).Max(100)` for `[]*int`.
+`Trim`, `Regexp` and `Email` of `str.Slice` and `AnyOf` of `uuid.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
 
 ```go
 package main
@@ -109,6 +109,6 @@ b.Slice(&p.Tags).As(str.Slice).Custom(func(ctx context.Context, h *shared.FieldC
 
 ```go
 b.Slice(&p.Limits).Each(func(limit *shared.Field[*int]) {
-	limit.As(num.Ptr).Required().Max(100)
+	limit.As(valigo.NumberPtr).Required().Max(100)
 })
 ```

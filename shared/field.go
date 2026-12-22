@@ -20,7 +20,7 @@ type checkFn[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Er
 type Fields func(fieldPtr any) fmap.Field
 
 // Field is a typed rules set for a single value: a struct field or every element of a slice.
-// Its rules are the primitives of the typed configurators, convert it to one with As, e.g. f.As(str.Of).
+// Its rules are the primitives of the typed configurators, convert it to one with As, e.g. f.As(valigo.String).
 type Field[T any] struct {
 	field  fmap.Field
 	h      Helper
@@ -168,7 +168,7 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 }
 
 // Or adds a rule that passes when the rules of any of the alternatives pass, every alternative configures its rules
-// on its own field: f.Or(func(a *Field[T]) { a.As(str.Of).Email() }, func(a *Field[T]) { a.As(str.Of).URL() }).
+// on its own field: f.Or(func(a *Field[T]) { a.As(valigo.String).Email() }, func(a *Field[T]) { a.As(valigo.String).URL() }).
 // When no alternative passes, the errors of the first one are reported. The alternatives are checked in order
 // and the next ones are skipped after one passes. A value that passes the first alternative is checked without
 // allocations; the errors of the failed alternatives are built and dropped, so the next alternatives allocate them.

@@ -1,6 +1,6 @@
 # Strings
 
-`str.Of` converts a `string` field, a `*string` field or a field of a named string type to the string configurator:
+`valigo.String` converts a `string` field, a `*string` field or a field of a named string type to the string configurator:
 
 ```go
 type Status string
@@ -11,9 +11,9 @@ type User struct {
 	Status   Status
 }
 
-b.Field(&u.Name).As(str.Of).Trim().Required().MaxLen(64)
-b.Field(&u.Nickname).As(str.Of).MinLen(3) // a nil Nickname is skipped
-b.Field(&u.Status).As(str.Of).AnyOf("active", "blocked")
+b.Field(&u.Name).As(valigo.String).Trim().Required().MaxLen(64)
+b.Field(&u.Nickname).As(valigo.String).MinLen(3) // a nil Nickname is skipped
+b.Field(&u.Status).As(valigo.String).AnyOf("active", "blocked")
 ```
 
 Slices of strings are converted by `str.Slice`, see [Slices](slices.md).
@@ -87,7 +87,6 @@ import (
 	"fmt"
 
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/str"
 )
 
 type Webhook struct {
@@ -100,10 +99,10 @@ type Webhook struct {
 func main() {
 	v := valigo.New()
 	valigo.Configure[Webhook](v, func(b valigo.Configurator[Webhook], w *Webhook) {
-		b.Field(&w.URL).As(str.Of).Required().URL().Prefix("https://")
-		b.Field(&w.Host).As(str.Of).Hostname()
-		b.Field(&w.ClientIP).As(str.Of).When(func(_ context.Context, ip string) bool { return ip != "" }).IP()
-		b.Field(&w.Secret).As(str.Of).Alphanumeric().MinRunes(16)
+		b.Field(&w.URL).As(valigo.String).Required().URL().Prefix("https://")
+		b.Field(&w.Host).As(valigo.String).Hostname()
+		b.Field(&w.ClientIP).As(valigo.String).When(func(_ context.Context, ip string) bool { return ip != "" }).IP()
+		b.Field(&w.Secret).As(valigo.String).Alphanumeric().MinRunes(16)
 	})
 
 	for _, err := range v.Validate(context.Background(), &Webhook{URL: "http://example.com", Host: "my_host", Secret: "s3cr3t!"}) {
@@ -126,7 +125,7 @@ Cannot be shorter than 16 characters (Secret: s3cr3t!)
 `Trim()` removes the leading and trailing whitespace of the value **in the validated object**. Rules run in the order of the chain, so the rules after `Trim` check the trimmed value:
 
 ```go
-b.Field(&u.Name).As(str.Of).Trim().Required() // "   " fails, "  Ann " becomes "Ann"
+b.Field(&u.Name).As(valigo.String).Trim().Required() // "   " fails, "  Ann " becomes "Ann"
 ```
 
 The struct is validated in place, `Validate(ctx, &user)` trims `user.Name`. See the copy semantics of the values passed by value in [Errors](errors.md#validate-and-validatetyped).
@@ -154,7 +153,7 @@ type Product struct {
 func main() {
 	v := valigo.New()
 	valigo.Configure[Product](v, func(b valigo.Configurator[Product], p *Product) {
-		b.Field(&p.SKU).As(str.Of).Regexp(regexp.MustCompile(`^[A-Z]{3}-\d{4}$`), str.WithRegexpLocaleKey("Should look like ABC-1234"))
+		b.Field(&p.SKU).As(valigo.String).Regexp(regexp.MustCompile(`^[A-Z]{3}-\d{4}$`), str.WithRegexpLocaleKey("Should look like ABC-1234"))
 	})
 	fmt.Println(v.Validate(context.Background(), &Product{SKU: "abc-1"}))
 }

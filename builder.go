@@ -114,7 +114,7 @@ func (c Configurator[T]) Custom(fn func(ctx context.Context, h shared.StructCust
 }
 
 // Field returns the base configurator of the field, convert it to a typed one with As:
-// b.Field(&m.Name).As(str.Of), b.Field(&m.Discount).As(num.Ptr).
+// b.Field(&m.Name).As(valigo.String), b.Field(&m.Discount).As(valigo.NumberPtr).
 func (c Configurator[T]) Field[F any](fieldPtr *F) *shared.Field[F] {
 	field := c.field(fieldPtr)
 	return shared.NewValueField[F](field, c.b.v.helper, c.field, c.add, c.describe(), c.b.v.errorMode == StopFieldAfterFirstFailure)
@@ -129,7 +129,7 @@ func (c Configurator[T]) Slice[E any](sliceFieldPtr *[]E) *shared.SliceFieldConf
 }
 
 // Map returns the configurator of the map field with the rules of the map itself, EachKey and EachValue:
-// b.Map(&m.Labels).MaxLen(10).EachKey(func(k *shared.Field[string]) { k.As(str.Of).Hostname() }).
+// b.Map(&m.Labels).MaxLen(10).EachKey(func(k *shared.Field[string]) { k.As(valigo.String).Hostname() }).
 func (c Configurator[T]) Map[K comparable, V any](mapFieldPtr *map[K]V) *shared.MapFieldConfigurator[K, V] {
 	field := c.field(mapFieldPtr)
 	return shared.NewMapFieldConfigurator[K, V](field, c.b.v.helper, c.field, c.add, c.describe(), c.b.v.errorMode == StopFieldAfterFirstFailure)

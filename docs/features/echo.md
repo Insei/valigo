@@ -24,7 +24,6 @@ import (
 
 	"github.com/insei/valigo"
 	vecho "github.com/insei/valigo/integrations/echo"
-	"github.com/insei/valigo/rules/str"
 	"github.com/insei/valigo/shared"
 	"github.com/labstack/echo/v4"
 )
@@ -36,7 +35,7 @@ type SignUp struct {
 func main() {
 	v := valigo.New()
 	valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-		b.Field(&s.Email).As(str.Of).Required().Email()
+		b.Field(&s.Email).As(valigo.String).Required().Email()
 	})
 
 	e := echo.New()

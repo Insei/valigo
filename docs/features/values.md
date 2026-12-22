@@ -1,6 +1,6 @@
 # Comparable values
 
-`eq.Of` converts a field of any `comparable` type — an enum of a named type, a `bool`, a number, a string — to the configurator of equality rules. `eq.Ptr` converts a pointer to such a field, `eq.Slice` — a slice of them:
+`valigo.Comparable` converts a field of any `comparable` type — an enum of a named type, a `bool`, a number, a string — to the configurator of equality rules. `valigo.ComparablePtr` converts a pointer to such a field, `eq.Slice` — a slice of them:
 
 ```go
 type Status string
@@ -10,19 +10,19 @@ const (
 	Blocked Status = "blocked"
 )
 
-b.Field(&u.Status).As(eq.Of).Required().OneOf(Active, Blocked) // the arguments are Status
-b.Field(&u.Agreed).As(eq.Of).Equal(true)                        // a bool
-b.Field(&u.Role).As(eq.Ptr).OneOf(Admin, Editor)                // a nil Role is skipped
+b.Field(&u.Status).As(valigo.Comparable).Required().OneOf(Active, Blocked) // the arguments are Status
+b.Field(&u.Agreed).As(valigo.Comparable).Equal(true)                        // a bool
+b.Field(&u.Role).As(valigo.ComparablePtr).OneOf(Admin, Editor)                // a nil Role is skipped
 b.Slice(&u.Roles).As(eq.Slice).Unique()
 ```
 
-For strings and numbers [`str.Of`](strings.md) and [`num.Of`](numbers.md) have more rules, `eq.Of` is for the types without their own configurator. `eq.Of` of a pointer field compares the pointers, use `eq.Ptr` to compare the values.
+For strings and numbers [`valigo.String`](strings.md) and [`valigo.Number`](numbers.md) have more rules, `valigo.Comparable` is for the types without their own configurator. `valigo.Comparable` of a pointer field compares the pointers, use `valigo.ComparablePtr` to compare the values.
 
 ## Rules
 
 | Rule | Fails when | Message |
 |---|---|---|
-| `Required()` | `eq.Of`: the value is zero; `eq.Ptr`: the value is absent | Should be fulfilled |
+| `Required()` | `valigo.Comparable`: the value is zero; `valigo.ComparablePtr`: the value is absent | Should be fulfilled |
 | `OneOf(values...)` | the value isn't one of `values` | Only %v values is allowed |
 | `NotOneOf(values...)` | the value is one of `values` | Values %v are not allowed |
 | `Equal(v)` | the value isn't `v` | Should be %v |
@@ -69,8 +69,8 @@ type SignUp struct {
 func main() {
 	v := valigo.New()
 	valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-		b.Field(&s.Plan).As(eq.Of).Required().OneOf(Free, Pro)
-		b.Field(&s.Terms).As(eq.Of).Equal(true)
+		b.Field(&s.Plan).As(valigo.Comparable).Required().OneOf(Free, Pro)
+		b.Field(&s.Terms).As(valigo.Comparable).Equal(true)
 		b.Slice(&s.Features).As(eq.Slice).MaxLen(5).Unique()
 	})
 

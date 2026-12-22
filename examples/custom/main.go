@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/str"
 	"github.com/insei/valigo/shared"
 )
 
@@ -29,7 +28,7 @@ func main() {
 		})
 
 		//Custom on field
-		c.Field(&obj.LastName).As(str.Of).
+		c.Field(&obj.LastName).As(valigo.String).
 			Custom(func(ctx context.Context, h *shared.FieldCustomHelper, value string) []shared.Error {
 				if value != "Rebecca" {
 					localeKey := "Only Rebecca is allowed" // you can add translations if you want, see translation example

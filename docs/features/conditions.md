@@ -12,8 +12,6 @@ import (
 	"fmt"
 
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/num"
-	"github.com/insei/valigo/rules/str"
 )
 
 type Sender struct {
@@ -26,14 +24,14 @@ type Sender struct {
 func main() {
 	v := valigo.New()
 	valigo.Configure[Sender](v, func(b valigo.Configurator[Sender], s *Sender) {
-		b.Field(&s.Type).As(str.Of).AnyOf("smtp", "http")
+		b.Field(&s.Type).As(valigo.String).AnyOf("smtp", "http")
 
 		smtp := b.When(func(_ context.Context, s *Sender) bool { return s.Type == "smtp" })
-		smtp.Field(&s.SMTPHost).As(str.Of).Required()
-		smtp.Field(&s.SMTPPort).As(num.Of).AnyOfInterval(1, 65535)
+		smtp.Field(&s.SMTPHost).As(valigo.String).Required()
+		smtp.Field(&s.SMTPPort).As(valigo.Number).AnyOfInterval(1, 65535)
 
 		http := b.When(func(_ context.Context, s *Sender) bool { return s.Type == "http" })
-		http.Field(&s.HTTPURL).As(str.Of).Required()
+		http.Field(&s.HTTPURL).As(valigo.String).Required()
 	})
 
 	fmt.Println(v.Validate(context.Background(), &Sender{Type: "smtp"}))
@@ -57,13 +55,13 @@ Output:
 `When` of a field configurator returns a configurator of the same field whose rules are applied only if the function returns true for the value of the field. The rules before `When` stay unconditional:
 
 ```go
-b.Field(&u.Website).As(str.Of).
+b.Field(&u.Website).As(valigo.String).
 	Trim().                                                                  // always
 	When(func(_ context.Context, v string) bool { return v != "" }).
 	Regexp(urlRe)                                                            // only for a non-empty value
 ```
 
-The value is typed: `string` for `str.Of`, the number type for `num.Of` and `num.Ptr`, `uuid.UUID` for `uuid.Of`, and `shared.Elems[E]` for slices, see [Slices](slices.md#custom-and-when).
+The value is typed: `string` for `valigo.String`, the number type for `valigo.Number` and `valigo.NumberPtr`, `uuid.UUID` for `uuid.Of`, and `shared.Elems[E]` for slices, see [Slices](slices.md#custom-and-when).
 
 For an [absent value](absent.md) the condition isn't called and the rules after it are skipped, including `Required`.
 
@@ -79,7 +77,6 @@ import (
 	"fmt"
 
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/str"
 	"github.com/insei/valigo/shared"
 )
 
@@ -96,13 +93,13 @@ func main() {
 	v := valigo.New()
 	valigo.Configure[Customer](v, func(b valigo.Configurator[Customer], c *Customer) {
 		// required_if=Kind company
-		b.When(func(_ context.Context, c *Customer) bool { return c.Kind == "company" }).Field(&c.TaxID).As(str.Of).Required()
+		b.When(func(_ context.Context, c *Customer) bool { return c.Kind == "company" }).Field(&c.TaxID).As(valigo.String).Required()
 		// required_without=Email: a phone or an email
-		b.When(func(_ context.Context, c *Customer) bool { return c.Email == "" }).Field(&c.Phone).As(str.Of).Required()
+		b.When(func(_ context.Context, c *Customer) bool { return c.Email == "" }).Field(&c.Phone).As(valigo.String).Required()
 		// required_with=Company: the title of the person in the company
-		b.When(func(_ context.Context, c *Customer) bool { return c.Company != "" }).Field(&c.Title).As(str.Of).Required()
+		b.When(func(_ context.Context, c *Customer) bool { return c.Company != "" }).Field(&c.Title).As(valigo.String).Required()
 		// excluded_unless=Kind company
-		b.When(func(_ context.Context, c *Customer) bool { return c.Kind != "company" }).Field(&c.Company).As(str.Of).
+		b.When(func(_ context.Context, c *Customer) bool { return c.Kind != "company" }).Field(&c.Company).As(valigo.String).
 			Custom(func(ctx context.Context, h *shared.FieldCustomHelper, company string) []shared.Error {
 				if company != "" {
 					return []shared.Error{h.ErrorT(ctx, company, "Only companies have a company")}

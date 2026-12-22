@@ -14,7 +14,6 @@ import (
 	"fmt"
 
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/str"
 )
 
 type Address struct {
@@ -36,7 +35,7 @@ func main() {
 	valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
 		b.Tags("validate")
 		// the rules in code with the tags
-		b.Field(&s.Nick).As(str.Of).Trim().Alphanumeric()
+		b.Field(&s.Nick).As(valigo.String).Trim().Alphanumeric()
 	})
 
 	errs := v.ValidateTyped(context.Background(), &SignUp{

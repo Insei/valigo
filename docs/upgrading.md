@@ -11,9 +11,9 @@ Rules are still configured by pointers to the fields of the model, but the confi
 | `github.com/insei/valigo/str`, `github.com/insei/valigo/num` | `github.com/insei/valigo/rules/str`, `github.com/insei/valigo/rules/num`, also `rules/eq` and `rules/timex` |
 | `github.com/insei/valigo/uuid` of the core module | the separate module `github.com/insei/valigo/rules/uuid` |
 | — | the integrations are the separate modules `github.com/insei/valigo/integrations/huma`, `integrations/gin`, `integrations/echo` |
-| `b.String(&u.Name)` | `b.Field(&u.Name).As(str.Of)` |
-| `b.Number(&u.Age)` | `b.Field(&u.Age).As(num.Of)` |
-| `b.Number(&u.Score)` for `*int` | `b.Field(&u.Score).As(num.Ptr)` |
+| `b.String(&u.Name)` | `b.Field(&u.Name).As(valigo.String)` |
+| `b.Number(&u.Age)` | `b.Field(&u.Age).As(valigo.Number)` |
+| `b.Number(&u.Score)` for `*int` | `b.Field(&u.Score).As(valigo.NumberPtr)` |
 | `b.UUID(&u.ID)` | `b.Field(&u.ID).As(vuuid.Of)` of the separate module `github.com/insei/valigo/rules/uuid` |
 | `b.StringSlice(&u.Tags)` | `b.Slice(&u.Tags).As(str.Slice)`, for `*[]string`: `b.Field(&u.Tags).As(shared.SlicePtr).As(str.Slice)` |
 | `b.UUIDSlice(&u.IDs)` | `b.Slice(&u.IDs).As(vuuid.Slice)` |
@@ -30,7 +30,7 @@ Rules are still configured by pointers to the fields of the model, but the confi
 - `Validate` returns `nil` for a valid object, it returned an empty slice. Check `len(errs) > 0` or `errs != nil`, both work now.
 - A struct value is validated by a copy, it was silently skipped.
 - Nil pointers and the fields of nil nested structs are skipped by rules, they panicked; `Required` fails on them.
-- `Required` of `num.Of` fails on zero, it did nothing. `Required` of `num.Ptr` fails on nil.
+- `Required` of `valigo.Number` fails on zero, it did nothing. `Required` of `valigo.NumberPtr` fails on nil.
 - `AnyOfInterval(begin, end)` includes both ends.
 - The errors of slice elements have the index in the location: `Tags[1]`.
 - A field `When` isn't called for an absent value, it got the zero value.
