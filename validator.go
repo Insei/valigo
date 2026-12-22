@@ -89,6 +89,11 @@ func transformPlainErrors(errs []shared.Error) []error {
 	return result
 }
 
+type validationPlan struct {
+	validators []shared.ValidationFn
+	parallel   bool
+}
+
 func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
 	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
 		for _, validator := range validators {
@@ -293,18 +298,17 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	}
 	// allocate all pointer fields values recursively
 	zero.Must(model)
-	var rules []shared.ValidationFn
-	parallel := false
-	b := &builder[T]{v: v, obj: model, fields: fields, rules: &rules, parallel: &parallel}
+	plan := &validationPlan{}
+	b := &builder[T]{v: v, obj: model, fields: fields, rules: plan}
 	fn(Configurator[T]{b: b}, model)
 	pipeline := sequentialPipeline
 	switch {
-	case parallel && v.errorMode == StopAfterFirstFailure:
+	case plan.parallel && v.errorMode == StopAfterFirstFailure:
 		pipeline = parallelFirstFailurePipeline
-	case parallel:
+	case plan.parallel:
 		pipeline = parallelPipeline
 	case v.errorMode == StopAfterFirstFailure:
 		pipeline = firstFailurePipeline
 	}
-	v.validators[t] = pipeline(rules)
+	v.validators[t] = pipeline(plan.validators)
 }
