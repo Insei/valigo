@@ -158,7 +158,7 @@ func TestConfiguratorRules(t *testing.T) {
 			c.Field(&m.Name).As(str.Of).Required()
 		}, &model{}, 1},
 		{"field custom typed", func(c Configurator[model], m *model) {
-			c.Field(&m.Age).As(num.Of).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, v int) []shared.Error {
+			c.Field(&m.Age).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, v int) []shared.Error {
 				if v%2 != 0 {
 					return []shared.Error{h.ErrorT(ctx, v, "should be even")}
 				}

@@ -99,7 +99,7 @@ func main() {
 		// required_with=Company: the title of the person in the company
 		b.When(func(_ context.Context, c *Customer) bool { return c.Company != "" }).Field(&c.Title).As(valigo.String).Required()
 		// excluded_unless=Kind company
-		b.When(func(_ context.Context, c *Customer) bool { return c.Kind != "company" }).Field(&c.Company).As(valigo.String).
+		b.When(func(_ context.Context, c *Customer) bool { return c.Kind != "company" }).Field(&c.Company).
 			Custom(func(ctx context.Context, h *shared.FieldCustomHelper, company string) []shared.Error {
 				if company != "" {
 					return []shared.Error{h.ErrorT(ctx, company, "Only companies have a company")}

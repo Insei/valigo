@@ -87,7 +87,7 @@ The location of an element error has the index of the element, the errors of the
 `Custom` and `When` of the slice configurators get the elements as `shared.Elems[E]`, a view over `[]E` and `[]*E` without copying:
 
 ```go
-b.Slice(&p.Tags).As(str.Slice).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, tags shared.Elems[string]) []shared.Error {
+b.Slice(&p.Tags).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, tags shared.Elems[string]) []shared.Error {
 	seen := make(map[string]bool, tags.Len())
 	for _, tag := range tags.All() { // tag is *string, nil for nil elements of []*string
 		if tag != nil && seen[*tag] {

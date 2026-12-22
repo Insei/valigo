@@ -2,7 +2,7 @@
 
 ## Field rules
 
-`Custom` of a field configurator adds a rule with your logic. The function gets the typed value of the field and a helper that builds errors with the location of the field:
+`Custom` of a field configurator adds a rule with your logic. The function gets the typed value of the field and a helper that builds errors with the location of the field. It is available directly on the base `Field`, so `As` is needed only when the same chain uses converted built-in rules:
 
 ```go
 package main
@@ -30,7 +30,7 @@ func main() {
 			}
 			return nil
 		})
-		b.Field(&a.Age).As(valigo.Number).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, age int) []shared.Error {
+		b.Field(&a.Age).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, age int) []shared.Error {
 			if age%2 != 0 {
 				return []shared.Error{h.ErrorT(ctx, age, "Should be even")}
 			}

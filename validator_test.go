@@ -48,7 +48,7 @@ func benchValidateInit() {
 	}
 	initialized = true
 	Configure[Sender](validator, func(builder Configurator[Sender], temp *Sender) {
-		builder.Field(&temp.HTTPDestParam).As(str.Of).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, value string) []shared.Error {
+		builder.Field(&temp.HTTPDestParam).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, value string) []shared.Error {
 			v := value
 			if len(v) < 20 {
 				return []shared.Error{h.ErrorT(ctx, v, "Should be longer than 20 characters")}
@@ -279,7 +279,7 @@ func TestConfigure(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			Configure[Sender](validator, func(builder Configurator[Sender], temp *Sender) {
-				builder.Field(&temp.HTTPDestParam).As(str.Of).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, value string) []shared.Error {
+				builder.Field(&temp.HTTPDestParam).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, value string) []shared.Error {
 					v := value
 					if len(v) < 20 {
 						return []shared.Error{h.ErrorT(ctx, v, "Should be longer than 20 characters")}
