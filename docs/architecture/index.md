@@ -41,12 +41,12 @@ The rules append their errors to one pooled buffer of the validation, and `Valid
 
 | Package | Contents |
 |---|---|
-| `valigo` | `Validator`, `Configure`, `Configurator` with `Field`, `Slice`, `Map`, `When`, `Custom` and `Tags`, options, the catalog of core conversions `valigo.String`, `Number`, `Time` and `Comparable` |
+| `valigo` | `Validator`, `Configure`, `Configurator` with `Field`, `Slice`, `Map`, `When`, `Custom` and `Tags`, options, the `valigo.String`/`Number`/`Time`/`Comparable`/`UUID` catalog of conversions |
 | `internal/zero`, `internal/helper`, `internal/tags` | the allocation of the models of `Configure`, the helper of the errors with the translator and the locations, the rules of the tags |
 | `shared` | the rules core `Field[T]`, slice configurator and `Elems[E]`, `As` and the conversions `Deref`, `Retype`, `RetypeSlice`, `SlicePtr`, `SliceRules`, `Error`, helpers |
 | `rules/str`, `rules/num`, `rules/timex`, `rules/eq` | configurators of strings, numbers, times and comparable values built on `shared.Field[T]`, their conversions `str.Of`, `num.Of`, `num.Ptr`, `timex.Of`, `eq.Of`... and slice conversions; the root catalog delegates to them |
 | `problem` | the problem details of RFC 9457 |
-| `github.com/insei/valigo/rules/uuid` | the separate module with the rules of `github.com/google/uuid`, the core doesn't depend on a uuid package |
+| `rules/uuid` | generic rules of named `[16]byte` types, including the UUID types of google/uuid, gofrs/uuid and satori/go.uuid, without a dependency on those packages |
 | `github.com/insei/valigo/integrations/huma`, `integrations/gin`, `integrations/echo` | the separate modules of huma, gin and echo |
 | `translator` | translator, in-memory storage, built-in locales, `Accept-Language` middleware |
 
@@ -55,5 +55,5 @@ The rules append their errors to one pooled buffer of the validation, and `Valid
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/), the changelog is generated from them by git-cliff.
 - `go test -race ./...` and the examples modules run in CI. Programs in the documentation and in the skill for AI agents are built and run by `scripts/check-examples.sh`.
 - Fuzz tests check the formats of strings against the parsers of the standard library and the patterns of their JSON Schema, the reading of the fields by the offsets against the fields themselves, and that any tag either configures the rules or panics with its error. `scripts/fuzz.sh` runs every target for `FUZZTIME`, 30s in CI; a failing input is saved in `testdata/fuzz` of the package and stays a regression test.
-- A release: `git-cliff --tag vX.Y.Z -o CHANGELOG.md` in a pull request, then the tag of the core pushed alone — GitHub doesn't run the workflows of the release and of the documentation for more than three tags in one push — then the tags of the modules, `rules/uuid/vX.Y.Z`, `integrations/huma/vX.Y.Z`. A module that needs the new core requires it in its `go.mod` before its tag: the users ignore the `replace` of the module, `scripts/check-modules.sh` checks in CI that the modules require a released core.
+- A release: `git-cliff --tag vX.Y.Z -o CHANGELOG.md` in a pull request, then the tag of the core pushed alone — GitHub doesn't run the workflows of the release and of the documentation for more than three tags in one push — then the tags of the modules, `integrations/huma/vX.Y.Z`, `integrations/gin/vX.Y.Z` and the other integrations. A module that needs the new core requires it in its `go.mod` before its tag: the users ignore the `replace` of the module, `scripts/check-modules.sh` checks in CI that the modules require a released core.
 - A new rule of an existing type is a method of its configurator over `Check` or `Required`, with a locale key in `translator/locales/*/data.yaml`.

@@ -8,7 +8,8 @@
 | `.As(str.Slice)` | `string`, `*string`, named strings | `Each` with the [string configurator](strings.md), `Trim`, `Regexp`, `Email` |
 | `.As(num.Slice)` | numbers and named numbers | `Each` with the [number configurator](numbers.md) |
 | `.As(timex.Slice)`, `.As(eq.Slice)` | times, comparable values | `Each` with the [time](time.md) and the [equality](values.md) configurators, `Unique` of `eq.Slice` |
-| `.As(vuuid.Slice)` | `uuid.UUID`, `*uuid.UUID` | `Each` with the [uuid configurator](uuid.md), `AnyOf` |
+
+UUID and other 128-bit identifiers use the base `Each`: convert an element with `valigo.UUID` or `valigo.UUIDPtr` to apply their [rules](uuid.md).
 
 A pointer to a slice, `*[]E`, is converted from its field: `b.Field(&m.Tags).As(shared.SlicePtr).As(str.Slice)`, a nil pointer is [absent](absent.md).
 
@@ -23,7 +24,7 @@ The rules of the configurator check **the slice itself**, the rules inside `Each
 | `MaxLen(n)` | the slice has more than `n` elements | Cannot contain more than %d elements |
 | `Each(fn)` | — | `fn` configures the rules of the elements |
 
-`Trim`, `Regexp` and `Email` of `str.Slice` and `AnyOf` of `uuid.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
+`Trim`, `Regexp` and `Email` of `str.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
 
 ```go
 package main
@@ -35,7 +36,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/insei/valigo"
 	"github.com/insei/valigo/rules/str"
-	vuuid "github.com/insei/valigo/rules/uuid"
 	"github.com/insei/valigo/shared"
 )
 
@@ -51,8 +51,8 @@ func main() {
 		b.Slice(&p.Tags).As(str.Slice).Required().MaxLen(3).Each(func(tag *str.BaseConfigurator) {
 			tag.Trim().Required().MaxLen(10)
 		})
-		b.Slice(&p.Editors).As(vuuid.Slice).Each(func(id *vuuid.BaseConfigurator) {
-			id.Required()
+		b.Slice(&p.Editors).Each(func(id *shared.Field[*uuid.UUID]) {
+			id.As(valigo.UUIDPtr).Required()
 		})
 		b.Slice(&p.Quantities).Each(func(q *shared.Field[int]) {
 			q.Check(func(v int) bool { return v > 0 }, "Should be positive")

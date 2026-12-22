@@ -7,6 +7,7 @@ import (
 	"github.com/insei/valigo/rules/num"
 	"github.com/insei/valigo/rules/str"
 	"github.com/insei/valigo/rules/timex"
+	"github.com/insei/valigo/rules/uuid"
 	"github.com/insei/valigo/shared"
 )
 
@@ -44,4 +45,17 @@ func Comparable[V comparable](f *shared.Field[V]) *eq.BaseConfigurator[V] {
 // A nil pointer is absent; Required checks presence and allows the zero value.
 func ComparablePtr[V comparable](f *shared.Field[*V]) *eq.BaseConfigurator[V] {
 	return eq.Ptr(f)
+}
+
+// UUID converts a 128-bit identifier field to the UUID configurator.
+// It accepts UUID types based on [16]byte, including google/uuid, gofrs/uuid and satori/go.uuid.
+// For a pointer to an identifier use UUIDPtr.
+func UUID[T uuid.Value](f *shared.Field[T]) *uuid.BaseConfigurator[T] {
+	return uuid.Of(f)
+}
+
+// UUIDPtr converts a pointer to a 128-bit identifier field to the UUID configurator.
+// A nil pointer is absent; Required checks that the identifier is present and not zero.
+func UUIDPtr[T uuid.Value](f *shared.Field[*T]) *uuid.BaseConfigurator[T] {
+	return uuid.Ptr(f)
 }
