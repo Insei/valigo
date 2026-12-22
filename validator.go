@@ -91,6 +91,7 @@ func transformPlainErrors(errs []shared.Error) []error {
 
 type validationPlan struct {
 	validators []shared.ValidationFn
+	finalizers []func()
 	parallel   bool
 }
 
@@ -301,6 +302,9 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	plan := &validationPlan{}
 	b := &builder[T]{v: v, obj: model, fields: fields, rules: plan}
 	fn(Configurator[T]{b: b}, model)
+	for _, finalize := range plan.finalizers {
+		finalize()
+	}
 	pipeline := sequentialPipeline
 	switch {
 	case plan.parallel && v.errorMode == StopAfterFirstFailure:

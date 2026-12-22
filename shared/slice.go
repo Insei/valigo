@@ -88,11 +88,17 @@ func elemsGetter[E any](field fmap.Field) func(obj any) (Elems[E], bool) {
 // eachSource applies checks to every element of the slice read by get.
 // All checks are registered as a single validation function, so the slice is read once.
 // Locations of the elements errors are suffixed with the element index, e.g. Tags[1].
-func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool)) func(factory checkFactory[E]) {
-	var chain checkChain[E]
+func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], bool), finalizers ...func(func())) func(factory checkFactory[E]) {
+	var factories []checkFactory[E]
+	var head checkFn[E]
 	registered := false
 	return func(factory checkFactory[E]) {
-		chain.add(factory)
+		factories = append(factories, factory)
+		if len(finalizers) == 0 {
+			head = buildCheckChain(factories)
+		} else if !registered {
+			finalizers[0](func() { head = buildCheckChain(factories) })
+		}
 		if registered {
 			return
 		}
@@ -101,7 +107,7 @@ func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], b
 			elems, _ := get(obj)
 			for i := range elems.n {
 				n := len(errs)
-				errs = chain.run(ctx, h, obj, elems.At(i), errs)
+				errs = head(ctx, h, obj, elems.At(i), errs)
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + strconv.Itoa(i) + "]"
 				}
@@ -113,20 +119,21 @@ func eachSource[E any](add func(fn ValidationFn), get func(obj any) (Elems[E], b
 
 // SliceFieldConfigurator configures rules for the slice itself, e.g. its length.
 type SliceFieldConfigurator[E any] struct {
-	field  fmap.Field
-	h      Helper
-	fields Fields
-	get    func(obj any) (Elems[E], bool)
-	add    func(fn ValidationFn)
-	schema constraints
+	field      fmap.Field
+	h          Helper
+	fields     Fields
+	get        func(obj any) (Elems[E], bool)
+	add        func(fn ValidationFn)
+	finalizers []func(func())
+	schema     constraints
 }
 
 // NewSliceFieldConfigurator creates a SliceFieldConfigurator for the field of type []E, *[]E, []*E or *[]*E,
 // named types with the same underlying layout are allowed.
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
-func NewSliceFieldConfigurator[E any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *SliceFieldConfigurator[E] {
-	return &SliceFieldConfigurator[E]{field: field, h: h, fields: fields, get: elemsGetter[E](field), add: add,
+func NewSliceFieldConfigurator[E any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, finalizers ...func(func())) *SliceFieldConfigurator[E] {
+	return &SliceFieldConfigurator[E]{field: field, h: h, fields: fields, get: elemsGetter[E](field), add: add, finalizers: finalizers,
 		schema: newConstraints(describe, field)}
 }
 
@@ -145,7 +152,7 @@ func (s *SliceFieldConfigurator[E]) Each(fn func(elem *Field[E])) *SliceFieldCon
 
 // EachField returns a Field that applies rules to every element of the slice.
 func (s *SliceFieldConfigurator[E]) EachField() *Field[E] {
-	return &Field[E]{field: s.field, h: s.h, fields: s.fields, add: eachSource(s.add, s.get), schema: s.schema.child(PathItems)}
+	return &Field[E]{field: s.field, h: s.h, fields: s.fields, add: eachSource(s.add, s.get, s.finalizers...), schema: s.schema.child(PathItems)}
 }
 
 func (s *SliceFieldConfigurator[E]) check(ok func(n int) bool, msg Msg) {

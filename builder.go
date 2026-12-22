@@ -50,6 +50,10 @@ func (c Configurator[T]) add(fn shared.ValidationFn) {
 	c.b.rules.validators = append(c.b.rules.validators, fn)
 }
 
+func (c Configurator[T]) finalize(fn func()) {
+	c.b.rules.finalizers = append(c.b.rules.finalizers, fn)
+}
+
 // describe returns the registration of the constraints of the rules of T, nil under the struct level When:
 // the conditional rules aren't described.
 func (c Configurator[T]) describe() shared.Describe {
@@ -126,7 +130,7 @@ func (c Configurator[T]) Custom(fn func(ctx context.Context, h shared.StructCust
 // b.Field(&m.Name).As(str.Of), b.Field(&m.Discount).As(num.Ptr).
 func (c Configurator[T]) Field[F any](fieldPtr *F) *shared.Field[F] {
 	field := c.field(fieldPtr)
-	return shared.NewValueField[F](field, c.b.v.helper, c.field, c.add, c.describe())
+	return shared.NewValueField[F](field, c.b.v.helper, c.field, c.add, c.describe(), c.finalize)
 }
 
 // Slice returns the configurator of the slice field with the rules of the slice itself,
@@ -134,14 +138,14 @@ func (c Configurator[T]) Field[F any](fieldPtr *F) *shared.Field[F] {
 // A pointer to a slice field is converted from its field: b.Field(&m.Tags).As(shared.SlicePtr).
 func (c Configurator[T]) Slice[E any](sliceFieldPtr *[]E) *shared.SliceFieldConfigurator[E] {
 	field := c.field(sliceFieldPtr)
-	return shared.NewSliceFieldConfigurator[E](field, c.b.v.helper, c.field, c.add, c.describe())
+	return shared.NewSliceFieldConfigurator[E](field, c.b.v.helper, c.field, c.add, c.describe(), c.finalize)
 }
 
 // Map returns the configurator of the map field with the rules of the map itself, EachKey and EachValue:
 // b.Map(&m.Labels).MaxLen(10).EachKey(func(k *shared.Field[string]) { k.As(str.Of).Hostname() }).
 func (c Configurator[T]) Map[K comparable, V any](mapFieldPtr *map[K]V) *shared.MapFieldConfigurator[K, V] {
 	field := c.field(mapFieldPtr)
-	return shared.NewMapFieldConfigurator[K, V](field, c.b.v.helper, c.field, c.add, c.describe())
+	return shared.NewMapFieldConfigurator[K, V](field, c.b.v.helper, c.field, c.add, c.describe(), c.finalize)
 }
 
 // Tags configures the rules of the tag name of the fields of T and of its nested structs in the syntax of

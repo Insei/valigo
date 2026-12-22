@@ -26,16 +26,15 @@ func (s *SliceFieldConfigurator[E]) As[R any](conv func(s *SliceFieldConfigurato
 func Deref[T any](f *Field[*T]) *Field[T] {
 	add := f.add
 	return &Field[T]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(factory checkFactory[T]) {
-		add(func(next *checkFn[*T]) checkFn[*T] {
-			terminal := checkFn[T](checkTerminal[T])
-			inner := factory(&terminal)
+		add(func(next checkFn[*T]) checkFn[*T] {
+			inner := factory(checkTerminal[T])
 			return func(ctx context.Context, h Helper, obj any, v **T, errs []Error) []Error {
 				var p *T
 				if v != nil {
 					p = *v
 				}
 				errs = inner(ctx, h, obj, p, errs)
-				return (*next)(ctx, h, obj, v, errs)
+				return next(ctx, h, obj, v, errs)
 			}
 		})
 	}}
@@ -50,12 +49,11 @@ func Retype[T, U any](f *Field[T]) *Field[U] {
 	mustLayout[U](f.field, reflect.TypeFor[T]())
 	add := f.add
 	return &Field[U]{field: f.field, h: f.h, fields: f.fields, schema: f.schema, add: func(factory checkFactory[U]) {
-		add(func(next *checkFn[T]) checkFn[T] {
-			terminal := checkFn[U](checkTerminal[U])
-			inner := factory(&terminal)
+		add(func(next checkFn[T]) checkFn[T] {
+			inner := factory(checkTerminal[U])
 			return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 				errs = inner(ctx, h, obj, (*U)(unsafe.Pointer(v)), errs)
-				return (*next)(ctx, h, obj, v, errs)
+				return next(ctx, h, obj, v, errs)
 			}
 		})
 	}}
@@ -76,7 +74,7 @@ func SlicePtr[E any](f *Field[*[]E]) *SliceFieldConfigurator[E] {
 	if f.root == nil {
 		panic(fmt.Sprintf("valigo: SlicePtr of field %s must be called before When and other conversions", f.field.GetStructPath()))
 	}
-	return NewSliceFieldConfigurator[E](f.field, f.h, f.fields, f.root, f.rootDescribe)
+	return NewSliceFieldConfigurator[E](f.field, f.h, f.fields, f.root, f.rootDescribe, f.rootFinalizers...)
 }
 
 // SliceRules are the rules of the slice itself for the typed slice configurators, S is the type of the configurator.

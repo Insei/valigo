@@ -18,19 +18,20 @@ const (
 
 // MapFieldConfigurator configures rules for a map field: the map itself, its keys and its values.
 type MapFieldConfigurator[K comparable, V any] struct {
-	field  fmap.Field
-	h      Helper
-	fields Fields
-	get    func(obj any) *map[K]V
-	add    func(fn ValidationFn)
-	schema constraints
+	field      fmap.Field
+	h          Helper
+	fields     Fields
+	get        func(obj any) *map[K]V
+	add        func(fn ValidationFn)
+	finalizers []func(func())
+	schema     constraints
 }
 
 // NewMapFieldConfigurator creates a MapFieldConfigurator for the field of type map[K]V,
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
-func NewMapFieldConfigurator[K comparable, V any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *MapFieldConfigurator[K, V] {
-	return &MapFieldConfigurator[K, V]{field: field, h: h, fields: fields, get: valueGetter[map[K]V](field), add: add,
+func NewMapFieldConfigurator[K comparable, V any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, finalizers ...func(func())) *MapFieldConfigurator[K, V] {
+	return &MapFieldConfigurator[K, V]{field: field, h: h, fields: fields, get: valueGetter[map[K]V](field), add: add, finalizers: finalizers,
 		schema: newConstraints(describe, field)}
 }
 
@@ -118,7 +119,7 @@ func (m *MapFieldConfigurator[K, V]) When(whenFn func(ctx context.Context, value
 
 // EachKey configures rules applied to every key of the map, the location of an error is Labels[key].
 func (m *MapFieldConfigurator[K, V]) EachKey(fn func(key *Field[K])) *MapFieldConfigurator[K, V] {
-	fn(&Field[K]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(k K, _ V) K { return k }),
+	fn(&Field[K]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(k K, _ V) K { return k }, m.finalizers...),
 		schema: m.schema.child(PathPropertyNames)})
 	return m
 }
@@ -127,7 +128,7 @@ func (m *MapFieldConfigurator[K, V]) EachKey(fn func(key *Field[K])) *MapFieldCo
 // The values of a map aren't addressable: Modify rules, e.g. Trim, change a copy that is checked by the next rules,
 // the map keeps the original value.
 func (m *MapFieldConfigurator[K, V]) EachValue(fn func(value *Field[V])) *MapFieldConfigurator[K, V] {
-	fn(&Field[V]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(_ K, v V) V { return v }),
+	fn(&Field[V]{field: m.field, h: m.h, fields: m.fields, add: mapSource(m.add, m.get, func(_ K, v V) V { return v }, m.finalizers...),
 		schema: m.schema.child(PathAdditionalProperties)})
 	return m
 }
@@ -135,12 +136,18 @@ func (m *MapFieldConfigurator[K, V]) EachValue(fn func(value *Field[V])) *MapFie
 // mapSource applies checks to the keys or the values of the map read by get, pick selects the checked one.
 // All checks are registered as a single validation function. The checked value is copied to a pooled slot,
 // so valid maps are validated without allocations. Errors are sorted by location, the order of a map is random.
-func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T) func(fn checkFactory[T]) {
-	var chain checkChain[T]
+func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj any) *map[K]V, pick func(k K, v V) T, finalizers ...func(func())) func(factory checkFactory[T]) {
+	var factories []checkFactory[T]
+	var head checkFn[T]
 	registered := false
 	slots := &sync.Pool{New: func() any { return new(T) }}
 	return func(factory checkFactory[T]) {
-		chain.add(factory)
+		factories = append(factories, factory)
+		if len(finalizers) == 0 {
+			head = buildCheckChain(factories)
+		} else if !registered {
+			finalizers[0](func() { head = buildCheckChain(factories) })
+		}
 		if registered {
 			return
 		}
@@ -154,7 +161,7 @@ func mapSource[K comparable, V, T any](add func(fn ValidationFn), get func(obj a
 			for k, v := range *m {
 				*slot = pick(k, v)
 				n := len(errs)
-				errs = chain.run(ctx, h, obj, slot, errs)
+				errs = head(ctx, h, obj, slot, errs)
 				for j := n; j < len(errs); j++ {
 					errs[j].Location += "[" + fmt.Sprint(k) + "]"
 				}

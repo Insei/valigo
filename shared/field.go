@@ -16,32 +16,18 @@ type ValidationFn func(ctx context.Context, h Helper, obj any, errs []Error) []E
 // v is nil when the value is absent, i.e. a nil pointer field or a field of a nil nested struct.
 type checkFn[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error
 
-type checkFactory[T any] func(next *checkFn[T]) checkFn[T]
+type checkFactory[T any] func(next checkFn[T]) checkFn[T]
 
 func checkTerminal[T any](_ context.Context, _ Helper, _ any, _ *T, errs []Error) []Error {
 	return errs
 }
 
-type checkChain[T any] struct {
-	head checkFn[T]
-	tail *checkFn[T]
-}
-
-func (c *checkChain[T]) add(factory checkFactory[T]) {
-	if c.head == nil {
-		c.head = checkTerminal[T]
-		c.tail = &c.head
-	}
+func buildCheckChain[T any](factories []checkFactory[T]) checkFn[T] {
 	next := checkFn[T](checkTerminal[T])
-	*c.tail = factory(&next)
-	c.tail = &next
-}
-
-func (c *checkChain[T]) run(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-	if c.head == nil {
-		return errs
+	for i := len(factories) - 1; i >= 0; i-- {
+		next = factories[i](next)
 	}
-	return c.head(ctx, h, obj, v, errs)
+	return next
 }
 
 // Fields resolves a pointer to a field of the model of the configured struct to the field, it panics for other pointers.
@@ -58,17 +44,18 @@ type Field[T any] struct {
 	// conversions and for slice elements
 	root func(fn ValidationFn)
 	// rootDescribe describes the constraints of the struct field itself for SlicePtr
-	rootDescribe Describe
-	schema       constraints
+	rootDescribe   Describe
+	rootFinalizers []func(func())
+	schema         constraints
 }
 
 // NewValueField creates a Field for the struct field of type T or *T,
 // named types with the same underlying layout are allowed.
 // fields resolves the pointers to other fields of the model, add registers a validation function of the configured struct,
 // describe registers the constraints of its rules, it can be nil.
-func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe) *Field[T] {
-	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field)), root: add,
-		rootDescribe: describe, schema: newConstraints(describe, field)}
+func NewValueField[T any](field fmap.Field, h Helper, fields Fields, add func(fn ValidationFn), describe Describe, finalizers ...func(func())) *Field[T] {
+	return &Field[T]{field: field, h: h, fields: fields, add: fieldSource(add, valueGetter[T](field), finalizers...), root: add,
+		rootDescribe: describe, rootFinalizers: finalizers, schema: newConstraints(describe, field)}
 }
 
 // newConstraints returns the constraints of the struct field, describe can be nil.
@@ -95,12 +82,12 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 // CheckMsg adds a rule that fails with msg when ok returns false. Absent values are skipped.
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(next *checkFn[T]) checkFn[T] {
+	f.add(func(next checkFn[T]) checkFn[T] {
 		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 			if v != nil && !ok(*v) {
 				errs = append(errs, plan.build(ctx, v))
 			}
-			return (*next)(ctx, h, obj, v, errs)
+			return next(ctx, h, obj, v, errs)
 		}
 	})
 	return f
@@ -115,12 +102,12 @@ func (f *Field[T]) Required(ok func(v T) bool, localeKey string) *Field[T] {
 // RequiredMsg adds a rule that fails with msg when the value is absent or ok returns false.
 func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
 	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(next *checkFn[T]) checkFn[T] {
+	f.add(func(next checkFn[T]) checkFn[T] {
 		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 			if v == nil || !ok(*v) {
 				errs = append(errs, plan.build(ctx, v))
 			}
-			return (*next)(ctx, h, obj, v, errs)
+			return next(ctx, h, obj, v, errs)
 		}
 	})
 	return f
@@ -131,12 +118,12 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 	if f.schema.modified != nil {
 		*f.schema.modified = true
 	}
-	f.add(func(next *checkFn[T]) checkFn[T] {
+	f.add(func(next checkFn[T]) checkFn[T] {
 		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 			if v != nil {
 				fn(v)
 			}
-			return (*next)(ctx, h, obj, v, errs)
+			return next(ctx, h, obj, v, errs)
 		}
 	})
 	return f
@@ -145,12 +132,12 @@ func (f *Field[T]) Modify(fn func(v *T)) *Field[T] {
 // Custom adds a user defined rule. Absent values are skipped.
 func (f *Field[T]) Custom(fn func(ctx context.Context, h *FieldCustomHelper, value T) []Error) *Field[T] {
 	customHelper := NewFieldCustomHelper(f.field, f.h)
-	f.add(func(next *checkFn[T]) checkFn[T] {
+	f.add(func(next checkFn[T]) checkFn[T] {
 		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 			if v != nil {
 				errs = append(errs, fn(ctx, customHelper, *v)...)
 			}
-			return (*next)(ctx, h, obj, v, errs)
+			return next(ctx, h, obj, v, errs)
 		}
 	})
 	return f
@@ -172,14 +159,14 @@ func (f *Field[T]) CheckWithMsg[U any](other *U, ok func(v T, other U) bool, msg
 	msg = msg.with("field", f.h.FieldLocation(otherField))
 	plan := newErrorPlan[T](f.h, field, msg)
 	get := valueGetter[U](otherField)
-	f.add(func(next *checkFn[T]) checkFn[T] {
+	f.add(func(next checkFn[T]) checkFn[T] {
 		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 			if v != nil {
 				if o := get(obj); o != nil && !ok(*v, *o) {
 					errs = append(errs, plan.build(ctx, v))
 				}
 			}
-			return (*next)(ctx, h, obj, v, errs)
+			return next(ctx, h, obj, v, errs)
 		}
 	})
 	return f
@@ -193,11 +180,11 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 	}
 	add := f.add
 	return &Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(factory checkFactory[T]) {
-		add(func(next *checkFn[T]) checkFn[T] {
+		add(func(next checkFn[T]) checkFn[T] {
 			inner := factory(next)
 			return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 				if v == nil || !cond(ctx, *v) {
-					return (*next)(ctx, h, obj, v, errs)
+					return next(ctx, h, obj, v, errs)
 				}
 				return inner(ctx, h, obj, v, errs)
 			}
@@ -211,19 +198,25 @@ func (f *Field[T]) When(cond func(ctx context.Context, value T) bool) *Field[T] 
 // and the next ones are skipped after one passes. A value that passes the first alternative is checked without
 // allocations; the errors of the failed alternatives are built and dropped, so the next alternatives allocate them.
 func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
-	alts := make([]checkChain[T], len(alternatives))
+	factories := make([][]checkFactory[T], len(alternatives))
 	for i, configure := range alternatives {
-		configure(&Field[T]{field: f.field, h: f.h, fields: f.fields, add: alts[i].add})
+		configure(&Field[T]{field: f.field, h: f.h, fields: f.fields, add: func(factory checkFactory[T]) {
+			factories[i] = append(factories[i], factory)
+		}})
 	}
-	f.add(func(next *checkFn[T]) checkFn[T] {
+	chains := make([]checkFn[T], len(factories))
+	for i := range factories {
+		chains[i] = buildCheckChain(factories[i])
+	}
+	f.add(func(next checkFn[T]) checkFn[T] {
 		return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
 			n, first := len(errs), len(errs)
-			for i := range alts {
+			for i := range chains {
 				start := len(errs)
-				errs = alts[i].run(ctx, h, obj, v, errs)
+				errs = chains[i](ctx, h, obj, v, errs)
 				if len(errs) == start {
 					clear(errs[n:start])
-					return (*next)(ctx, h, obj, v, errs[:n])
+					return next(ctx, h, obj, v, errs[:n])
 				}
 				if i == 0 {
 					first = len(errs)
@@ -232,7 +225,7 @@ func (f *Field[T]) Or(alternatives ...func(alt *Field[T])) *Field[T] {
 				clear(errs[start:])
 				errs = errs[:start]
 			}
-			return (*next)(ctx, h, obj, v, errs[:first])
+			return next(ctx, h, obj, v, errs[:first])
 		}
 	})
 	return f
@@ -247,17 +240,23 @@ func Getter[T any](field fmap.Field) func(obj any) *T {
 
 // fieldSource applies checks to the struct field value read by get.
 // All checks of the field are registered as a single validation function, so the value is read once.
-func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T) func(fn checkFactory[T]) {
-	var chain checkChain[T]
+func fieldSource[T any](add func(fn ValidationFn), get func(obj any) *T, finalizers ...func(func())) func(fn checkFactory[T]) {
+	var factories []checkFactory[T]
+	var head checkFn[T]
 	registered := false
 	return func(factory checkFactory[T]) {
-		chain.add(factory)
+		factories = append(factories, factory)
+		if len(finalizers) == 0 {
+			head = buildCheckChain(factories)
+		} else if !registered {
+			finalizers[0](func() { head = buildCheckChain(factories) })
+		}
 		if registered {
 			return
 		}
 		registered = true
 		add(func(ctx context.Context, h Helper, obj any, errs []Error) []Error {
-			return chain.run(ctx, h, obj, get(obj), errs)
+			return head(ctx, h, obj, get(obj), errs)
 		})
 	}
 }
