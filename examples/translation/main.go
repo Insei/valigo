@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/insei/valigo"
 	"github.com/insei/valigo/rules/str"
-	vuuid "github.com/insei/valigo/rules/uuid"
+	"github.com/insei/valigo/shared"
 	"github.com/insei/valigo/translator"
 )
 
@@ -57,14 +57,16 @@ func main() {
 		}).Trim()
 		builder.Field(&obj.SMTPHost).As(valigo.String).Trim().
 			Regexp(regexp.MustCompile("^[a-zA-Z0-9.]+$"), str.WithRegexpLocaleKey(customRegexpLocaleKey))
-		builder.Field(&obj.Id).As(vuuid.Of).When(func(ctx context.Context, value uuid.UUID) bool {
+		builder.Field(&obj.Id).As(valigo.UUID).When(func(ctx context.Context, value uuid.UUID) bool {
 			return true
 		}).AnyOf(uuid.Nil)
 		builder.Field(&obj.Email).As(valigo.String).Email()
 		builder.Slice(&obj.Emails).As(str.Slice).Email()
 		builder.Slice(&obj.Templates).As(str.Slice).Trim().
 			Regexp(regexp.MustCompile("^[a-zA-Z0-9.]+$"), str.WithRegexpLocaleKey(customRegexpLocaleKey))
-		builder.Slice(&obj.ClientIDs).As(vuuid.Slice).AnyOf(allowedClientID)
+		builder.Slice(&obj.ClientIDs).Each(func(id *shared.Field[*uuid.UUID]) {
+			id.As(valigo.UUIDPtr).AnyOf(allowedClientID)
+		})
 	})
 	id, err := uuid.NewV7()
 	if err != nil {

@@ -3,7 +3,6 @@ updates:
   - package-ecosystem: gomod
     directories:
       - "/"
-      - "/rules/uuid"
       - "/integrations/huma"
       - "/integrations/gin"
       - "/integrations/echo"
@@ -16,7 +15,7 @@ updates:
     commit-message:
       prefix: build
       include: scope
-    # the uuid and examples modules use the core by replace, so a dependency is bumped in all modules at once
+    # the integration and example modules use the core by replace, so a dependency is bumped in all modules at once
     groups:
       go-modules:
         patterns: ["*"]

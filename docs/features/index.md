@@ -26,7 +26,7 @@ The built-in rules of every type.
 | [Numbers](numbers.md) | `valigo.Number`, `valigo.NumberPtr`: `Required`, `Min`, `Max`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude` |
 | [Time](time.md) | `valigo.Time`: `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture` |
 | [Comparable values](values.md) | `valigo.Comparable`, `valigo.ComparablePtr`, `eq.Slice`: enums, bools — `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `Unique` |
-| [UUID](uuid.md) | `uuid.Of` of the separate module: `Required`, `AnyOf` |
+| [UUID and 128-bit identifiers](uuid.md) | `valigo.UUID`, `valigo.UUIDPtr`: `Required`, `AnyOf`, custom rules of named `[16]byte` types |
 | [Slices](slices.md) | `Slice` and the slice conversions: length rules, `Each` for the elements |
 | [Maps](maps.md) | `Map`: length rules, `EachKey` and `EachValue` with conversions |
 

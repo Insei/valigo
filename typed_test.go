@@ -14,17 +14,20 @@ import (
 type namedString string
 type namedNumber int
 type namedStatus string
+type namedUUID [16]byte
 
 type converterModel struct {
-	Name      string
-	Named     namedString
-	NamePtr   *string
-	Age       namedNumber
-	AgePtr    *namedNumber
-	At        time.Time
-	AtPtr     *time.Time
-	Status    namedStatus
-	StatusPtr *namedStatus
+	Name       string
+	Named      namedString
+	NamePtr    *string
+	Age        namedNumber
+	AgePtr     *namedNumber
+	At         time.Time
+	AtPtr      *time.Time
+	Status     namedStatus
+	StatusPtr  *namedStatus
+	Identifier namedUUID
+	IDPtr      *namedUUID
 }
 
 func TestTypedConverters(t *testing.T) {
@@ -32,6 +35,7 @@ func TestTypedConverters(t *testing.T) {
 	numberZero, numberTooLarge := namedNumber(0), namedNumber(11)
 	timeValue := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	statusActive, statusBlocked := namedStatus("active"), namedStatus("blocked")
+	id1, id2 := namedUUID{1}, namedUUID{2}
 	tests := []struct {
 		name      string
 		configure func(valigo.Configurator[converterModel], *converterModel)
@@ -101,6 +105,20 @@ func TestTypedConverters(t *testing.T) {
 				b.Field(&m.StatusPtr).As(valigo.ComparablePtr).Required().OneOf(statusActive)
 			},
 			valid: &converterModel{StatusPtr: &statusActive}, invalid: &converterModel{StatusPtr: &statusBlocked}, location: "StatusPtr",
+		},
+		{
+			name: "uuid",
+			configure: func(b valigo.Configurator[converterModel], m *converterModel) {
+				b.Field(&m.Identifier).As(valigo.UUID).AnyOf(id1)
+			},
+			valid: &converterModel{Identifier: id1}, invalid: &converterModel{Identifier: id2}, location: "Identifier",
+		},
+		{
+			name: "uuid pointer",
+			configure: func(b valigo.Configurator[converterModel], m *converterModel) {
+				b.Field(&m.IDPtr).As(valigo.UUIDPtr).Required().AnyOf(id1)
+			},
+			valid: &converterModel{IDPtr: &id1}, invalid: &converterModel{IDPtr: &id2}, location: "IDPtr",
 		},
 	}
 	for _, tt := range tests {

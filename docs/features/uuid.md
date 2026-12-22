@@ -1,39 +1,39 @@
-# UUID
+# UUID and 128-bit identifiers
 
-The rules of [`github.com/google/uuid`](https://pkg.go.dev/github.com/google/uuid) are in the separate module `github.com/insei/valigo/rules/uuid`, so the core doesn't depend on a uuid package:
-
-```bash
-go get github.com/insei/valigo/rules/uuid@latest
-```
-
-`uuid.Of` converts a `uuid.UUID` field or a `*uuid.UUID` field to the uuid configurator, `uuid.Slice` — a slice of them. The module's package is also named `uuid`, import it with an alias next to `github.com/google/uuid`:
+`valigo.UUID` supports `uuid.UUID` from `github.com/google/uuid`, `github.com/gofrs/uuid`, `github.com/satori/go.uuid` and user-defined named types based on `[16]byte`. The rules are included in the core module and don't depend on any of those packages. Use `valigo.UUIDPtr` for a pointer to the identifier.
 
 ```go
 import (
 	"github.com/google/uuid"
-	vuuid "github.com/insei/valigo/rules/uuid"
+	"github.com/insei/valigo"
+	"github.com/insei/valigo/shared"
 )
 
 type Comment struct {
 	ID       uuid.UUID
 	ParentID *uuid.UUID
+	Mentions []uuid.UUID
 }
 
-b.Field(&c.ID).As(vuuid.Of).Required()
+b.Field(&c.ID).As(valigo.UUID).Required()
 b.Field(&c.ParentID).Custom(notDeleted) // a nil ParentID is skipped
-b.Slice(&c.Mentions).As(vuuid.Slice).MaxLen(10).AnyOf(allowed...)
+b.Slice(&c.Mentions).MaxLen(10).Each(func(id *shared.Field[uuid.UUID]) {
+	id.As(valigo.UUID).AnyOf(allowed...)
+})
 ```
+
+The type constraint describes the representation, not the RFC version. `Required` and `AnyOf` work with UUID v1–v8 and other 128-bit identifiers. Rules specific to the type, for example a required UUID version, can be added with `Custom`.
 
 ## Rules
 
 | Rule | Fails when | Message |
 |---|---|---|
-| `Required()` | the value is absent or `uuid.Nil` | Should be fulfilled |
+| `Required()` | the value is absent or all zero bytes | Should be fulfilled |
 | `AnyOf(values...)` | the value isn't one of `values` | Only %s values is allowed |
 | `Custom(fn)` | `fn` returns errors | your messages, see [Custom rules](custom.md) |
 | `When(fn)` | — | the next rules are applied only if `fn` returns true, see [Conditions](conditions.md) |
 
-Another uuid package gets its rules by a conversion of the same kind, see [Types and conversions](conversions.md#your-types).
+For slices, the base `Slice` configurator provides `Required`, `MinLen`, `MaxLen`, `Custom`, `When` and `Each`. Convert each element with `valigo.UUID` or `valigo.UUIDPtr` when it needs the rules above.
 
 ## Example
 
@@ -46,7 +46,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/insei/valigo"
-	vuuid "github.com/insei/valigo/rules/uuid"
 	"github.com/insei/valigo/shared"
 )
 
@@ -58,7 +57,7 @@ type Comment struct {
 func main() {
 	v := valigo.New()
 	valigo.Configure[Comment](v, func(b valigo.Configurator[Comment], c *Comment) {
-		b.Field(&c.ID).As(vuuid.Of).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, id uuid.UUID) []shared.Error {
+		b.Field(&c.ID).As(valigo.UUID).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, id uuid.UUID) []shared.Error {
 			if id.Version() != 7 {
 				return []shared.Error{h.ErrorT(ctx, id, "Should be UUID v7")}
 			}

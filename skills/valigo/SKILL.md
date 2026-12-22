@@ -1,6 +1,6 @@
 ---
 name: valigo
-description: Write Go code that validates structs with github.com/insei/valigo — typed rules configured by pointers to the fields of a model and converted to the configurators of their types (b.Field(&m.Name).As(valigo.String), valigo.Number, valigo.NumberPtr, b.Slice(&m.Tags).As(str.Slice), uuid.Of of github.com/insei/valigo/rules/uuid), Each for slice elements, When conditions, Custom rules of fields and structs, errors with field locations, translated messages and the Accept-Language middleware. Use when the code imports github.com/insei/valigo, or when a Go service validates request or config structs.
+description: Write Go code that validates structs with github.com/insei/valigo — typed rules configured by pointers to the fields of a model and converted to the configurators of their types with the valigo.String, valigo.Number, valigo.Time, valigo.Comparable and valigo.UUID catalog, Each for slice elements, When conditions, Custom rules of fields and structs, errors with field locations, translated messages and the Accept-Language middleware. Use when the code imports github.com/insei/valigo, or when a Go service validates request or config structs.
 ---
 
 # valigo
@@ -12,7 +12,7 @@ Rules are configured once by `valigo.Configure[T]` with pointers to the fields o
 - Go 1.27 or newer: the configurator methods are generic.
 - Create one validator with `valigo.New(...)` on start and call `valigo.Configure[T]` once per type, before `Validate`. `Configure` panics on invalid configuration, it isn't safe concurrently with `Validate`, a repeated `Configure` of the same type replaces its rules.
 - Field pointers must point to the fields of the model passed to the function: `func(b valigo.Configurator[T], m *T) { b.Field(&m.Name).As(valigo.String) }`. A pointer to anything else panics. Nested structs stored by pointer are allocated in the model, `&m.Address.City` is valid.
-- The configurator has only `Field`, `Slice`, `Map`, `When` and `Custom`. The root package is the catalog of core conversions, an IDE suggests it after `valigo.`: `String` for `string`, `*string` and named strings; `Number`/`NumberPtr` for numbers and pointers; `Time` for `time.Time` and `*time.Time`; `Comparable`/`ComparablePtr`. UUID uses `.As(vuuid.Of)` for `uuid.UUID` and `*uuid.UUID` with `vuuid "github.com/insei/valigo/rules/uuid"`, a separate module. Slices: `b.Slice(&m.Tags).As(str.Slice)`, `.As(vuuid.Slice)`; a pointer to a slice: `b.Field(&m.Tags).As(shared.SlicePtr).As(str.Slice)`. There are no `b.String`, `b.Number`, `b.UUID`, `b.StringSlice` methods.
+- The configurator has only `Field`, `Slice`, `Map`, `When` and `Custom`. The root package is the catalog of conversions, an IDE suggests it after `valigo.`: `String` for `string`, `*string` and named strings; `Number`/`NumberPtr` for numbers and pointers; `Time` for `time.Time` and `*time.Time`; `Comparable`/`ComparablePtr`; `UUID`/`UUIDPtr` for named `[16]byte` types and pointers, including the main UUID packages. Slices: `b.Slice(&m.Tags).As(str.Slice)`; UUID elements use base `Each` with `valigo.UUID` or `valigo.UUIDPtr`; a pointer to a slice: `b.Field(&m.Tags).As(shared.SlicePtr).As(str.Slice)`. There are no `b.String`, `b.Number`, `b.UUID`, `b.StringSlice` methods.
 - Conditional requiredness (`required_if`, `required_with`, `required_without` of tags) is `b.When(func(ctx, m *T) bool { return m.Kind == "company" }).Field(&m.TaxID).As(valigo.String).Required()`.
 - Rules on other fields take a pointer to the other field of the same model and type: `b.Field(&m.EndsAt).As(valigo.Time).AfterField(&m.StartsAt)`, `num` `MinField`/`MaxField`, `str`/`eq` `EqualField`; the message has the location of the other field.
 - A conversion that doesn't fit the field type doesn't compile: `b.Field(&m.Age).As(valigo.String)` for an `int`, `.As(valigo.Number)` for a `*int` (use `valigo.NumberPtr`).
@@ -29,10 +29,10 @@ Rules are configured once by `valigo.Configure[T]` with pointers to the fields o
 | `b.Field(&m.N).As(valigo.Number)`, `b.Field(&m.P).As(valigo.NumberPtr)` | `Required` (zero for `valigo.Number`, nil for `valigo.NumberPtr`), `Min`, `Max`, `GreaterThan`, `LessThan`, `MinField(&m.Other)`, `MaxField(&m.Other)`, `GreaterField(&m.Other)`, `LessField(&m.Other)`, `AnyOf`, `AnyOfInterval` (inclusive), `Latitude`, `Longitude`, `Custom`, `When`; slices: `b.Slice(&m.Sizes).As(num.Slice)` |
 | `b.Field(&m.At).As(valigo.Time)` | `time.Time` and `*time.Time`: `Required` (not zero), `Before`, `After`, `Between` (inclusive), `BeforeField(&m.Other)`, `AfterField(&m.Other)`, `InPast`, `InFuture`, `Custom`, `When`; slices: `b.Slice(&m.Dates).As(timex.Slice)` |
 | `b.Field(&m.Status).As(valigo.Comparable)`, `.As(valigo.ComparablePtr)` | any `comparable` (enums of named types, `bool`): `Required` (not zero / not nil), `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `EqualField(&m.Other)`, `NotEqualField(&m.Other)`, `Custom`, `When`; `b.Slice(&m.Roles).As(eq.Slice)`: `Unique`, `OneOf`, `Each` |
-| `b.Field(&m.ID).As(vuuid.Of)` | `Required` (not `uuid.Nil`), `AnyOf`, `Custom`, `When` |
+| `b.Field(&m.ID).As(valigo.UUID)`, `b.Field(&m.IDPtr).As(valigo.UUIDPtr)` | named `[16]byte` types and pointers: `Required` (not all zero), `AnyOf`, `Custom`, `When` |
 | `b.Slice(&m.Items)` | `Required`, `MinLen`, `MaxLen`, `Custom`, `When`, `Each(func(*shared.Field[E]))` with `Check(ok, message)`, `Required(ok, message)`, `As` to convert the element: `e.As(valigo.Number).Min(1)` |
 | `b.Slice(&m.Tags).As(str.Slice)` | the rules of the slice and `Each(func(*str.BaseConfigurator))`, `Trim`, `Regexp`, `Email` |
-| `b.Slice(&m.IDs).As(vuuid.Slice)` | the rules of the slice and `Each(func(*vuuid.BaseConfigurator))`, `AnyOf` |
+| `b.Slice(&m.IDs).Each(...)` | the rules of the slice; use `valigo.UUID` or `valigo.UUIDPtr` on each element |
 | `b.Map(&m.Labels)` | `Required`, `MinLen`, `MaxLen`, `Custom`, `When`, `EachKey(func(*shared.Field[K]))`, `EachValue(func(*shared.Field[V]))` with `As`: `k.As(valigo.String)`; locations `Labels[key]`, errors sorted by location |
 | `b.Field(&m.X)` | the base rules without a conversion: `Check(ok, message)`, `Required(ok, message)`, `Modify`, `Custom`, `When` |
 | `b.When(func(ctx, *T) bool)` | a configurator whose rules apply only when the function returns true |
@@ -53,7 +53,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/insei/valigo"
 	"github.com/insei/valigo/rules/str"
-	vuuid "github.com/insei/valigo/rules/uuid"
 	"github.com/insei/valigo/shared"
 )
 
@@ -78,7 +77,7 @@ var zipRe = regexp.MustCompile(`^\d{5}$`)
 func main() {
 	v := valigo.New()
 	valigo.Configure[CreateOrder](v, func(b valigo.Configurator[CreateOrder], o *CreateOrder) {
-		b.Field(&o.CustomerID).As(vuuid.Of).Required()
+		b.Field(&o.CustomerID).As(valigo.UUID).Required()
 		b.Field(&o.Email).As(valigo.String).Trim().Required().Email()
 		b.Field(&o.Comment).As(valigo.String).MaxLen(500) // nil Comment is valid
 		b.Field(&o.Quantity).As(valigo.Number).AnyOfInterval(1, 100)

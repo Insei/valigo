@@ -61,7 +61,7 @@ b.Field(&u.Website).As(valigo.String).
 	Regexp(urlRe)                                                            // only for a non-empty value
 ```
 
-The value is typed: `string` for `valigo.String`, the number type for `valigo.Number` and `valigo.NumberPtr`, `uuid.UUID` for `uuid.Of`, and `shared.Elems[E]` for slices, see [Slices](slices.md#custom-and-when).
+The value is typed: `string` for `valigo.String`, the number type for `valigo.Number` and `valigo.NumberPtr`, the concrete identifier type for `valigo.UUID` and `valigo.UUIDPtr`, and `shared.Elems[E]` for slices, see [Slices](slices.md#custom-and-when).
 
 For an [absent value](absent.md) the condition isn't called and the rules after it are skipped, including `Required`.
 

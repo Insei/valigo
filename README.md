@@ -85,7 +85,7 @@ errs := v.ValidateTyped(ctx, &User{Name: "  Ann  ", Email: "ann.example.com", Ag
 
 # Rules
 
-The configurator has `Field`, `Slice` and `Map` for the fields. The root `valigo` package is a catalog of built-in core conversions, so an IDE can suggest them after `valigo.`. `As` applies a conversion, and a conversion that doesn't fit the field doesn't compile:
+The configurator has `Field`, `Slice` and `Map` for the fields. The root `valigo` package is a catalog of built-in conversions, so an IDE can suggest them after `valigo.`. `As` applies a conversion, and a conversion that doesn't fit the field doesn't compile:
 
 | Conversion | Fields | Rules |
 |---|---|---|
@@ -93,8 +93,8 @@ The configurator has `Field`, `Slice` and `Map` for the fields. The root `valigo
 | `valigo.Number`, `valigo.NumberPtr` | integers, floats, named numbers, pointers to them | `Required`, `Min`, `Max`, `GreaterThan`, `LessThan`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude` |
 | `valigo.Time` | `time.Time`, `*time.Time` | `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture` |
 | `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable`: enums, bools | `Required`, `OneOf`, `NotOneOf`, `Equal`, `NotEqual` |
-| `vuuid.Of` | `uuid.UUID`, `*uuid.UUID`, the separate module `github.com/insei/valigo/rules/uuid` | `Required`, `AnyOf` |
-| `str.Slice`, `num.Slice`, `timex.Slice`, `eq.Slice`, `vuuid.Slice` | slices, also of pointers | `Required`, `MinLen`, `MaxLen`, `Each` for the elements, `Unique` |
+| `valigo.UUID`, `valigo.UUIDPtr` | named types based on `[16]byte` and pointers to them, including the main UUID packages | `Required`, `AnyOf` |
+| `str.Slice`, `num.Slice`, `timex.Slice`, `eq.Slice` | slices, also of pointers | `Required`, `MinLen`, `MaxLen`, `Each` for the elements, `Unique`; UUID elements use base `Each` with `valigo.UUID` or `valigo.UUIDPtr` |
 | `b.Map(&m.X)` | maps | `Required`, `MinLen`, `MaxLen`, `EachKey`, `EachValue` |
 
 - **Rules on other fields** by their pointers: `AfterField`, `MinField`, `MaxField`, `EqualField`.
