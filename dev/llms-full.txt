@@ -379,6 +379,14 @@ v := valigo.New(valigo.WithErrorMode(valigo.StopAfterFirstFailure))
 
 The stop applies between the configured validation functions. Every error returned by the first failed function is kept: a field, collection, `Or` or `Custom` can return several errors. Rules and conditions within that function execute normally. A false `When` condition only skips its function and doesn't stop the remaining fields.
 
+To stop only the remaining rules of the failed field and continue with the other fields, use:
+
+```go
+v := valigo.New(valigo.WithErrorMode(valigo.StopFieldAfterFirstFailure))
+```
+
+Every error returned by the first failed rule is kept, including multiple errors from `Custom`. Slice and map fields stop after the first element that returns errors. A false `When` condition skips its field without stopping the others.
+
 ## Configure
 
 `valigo.Configure[T]` configures the rules of the struct type `T`:
@@ -1925,7 +1933,7 @@ type Error struct {
 v := valigo.New(valigo.WithErrorFields(PlainErrorFields))
 ```
 
-`ValidateTyped` returns errors with `Message` and `Location`; value, code and params are not stored. `Error()` returns `message (Location)` without a value. `Validate` converts them to compact human-readable errors without retaining an intermediate typed slice. Plain mode can be combined with either error mode.
+`ValidateTyped` returns errors with `Message` and `Location`; value, code and params are not stored. `Error()` returns `message (Location)` without a value. `Validate` converts them to compact human-readable errors without retaining an intermediate typed slice. Plain mode can be combined with any error mode.
 
 Custom transformers receive the same plain errors. The `problem` and huma integrations need field metadata and therefore need the default typed mode. Custom code that directly constructs `shared.Error` controls the fields of those literals itself.
 
