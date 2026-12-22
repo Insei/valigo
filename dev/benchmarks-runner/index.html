@@ -640,10 +640,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fixed-proxmox-runner" class="md-nav__link">
+  <a href="#dedicated-performance-benchmark-runner" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fixed Proxmox runner
+        Dedicated performance benchmark runner
       
     </span>
   </a>
@@ -1779,10 +1779,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fixed-proxmox-runner" class="md-nav__link">
+  <a href="#dedicated-performance-benchmark-runner" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fixed Proxmox runner
+        Dedicated performance benchmark runner
       
     </span>
   </a>
@@ -1853,9 +1853,9 @@
 </ol>
 <p>The benchmark job has a 60-minute timeout. Provisioning has a separate 25-minute timeout. The provisioner also deletes created resources after API, SSH or runner registration errors.</p>
 <p>Temporary AEZA read and delete failures are retried. If an SSH key creation response is lost, the provisioner looks up the key by its unique name before retrying, and removes any such key when provisioning fails.</p>
-<h2 id="fixed-proxmox-runner">Fixed Proxmox runner<a class="headerlink" href="#fixed-proxmox-runner" title="Permanent link">&para;</a></h2>
-<p>The <code>Proxmox benchmarks</code> workflow runs the same suite on a persistent self-hosted runner with reserved physical CPUs and a fixed CPU frequency. It supports the same <code>valigo_version</code> input and produces the same artifacts and result PRs. It does not provision or delete infrastructure and has a 90-minute benchmark timeout.</p>
-<p>The runner uses the <code>valigo-proxmox-bench</code> label and must have Go, Node.js and the benchmark dependencies installed before the workflow is started. Only the trusted <code>main</code> branch is checked out, and only manual runs are accepted. The runner's registration and benchmark jobs must remain restricted to this repository and workflow.</p>
+<h2 id="dedicated-performance-benchmark-runner">Dedicated performance benchmark runner<a class="headerlink" href="#dedicated-performance-benchmark-runner" title="Permanent link">&para;</a></h2>
+<p>The <code>Performance benchmarks</code> workflow runs the same suite on a persistent self-hosted runner with reserved physical CPUs and a fixed CPU frequency. It supports the same <code>valigo_version</code> input and produces the same artifacts and result PRs. It does not provision or delete infrastructure and has a 90-minute benchmark timeout.</p>
+<p>The runner uses the <code>valigo-performance-bench</code> label and must have Go, Node.js and the benchmark dependencies installed before the workflow is started. Only the trusted <code>main</code> branch is checked out, and only manual runs are accepted. The runner's registration and benchmark jobs must remain restricted to this repository and workflow.</p>
 <h2 id="local-checks">Local checks<a class="headerlink" href="#local-checks" title="Permanent link">&para;</a></h2>
 <p>Put local credentials in the repository root's <code>.env</code>; Git ignores that file. Do not commit it.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">AEZA_API_KEY</span><span class="o">=</span>...
