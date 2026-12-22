@@ -49,7 +49,7 @@ func main() {
         valigo.WithErrorsTransformer(problem.Transformer(problem.WithType("https://example.com/problems/validation"))),
     )
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Email).As(str.Of).Required().Email()
+        b.Field(&s.Email).As(valigo.String).Required().Email()
         b.Slice(&s.Tags).As(str.Slice).MaxLen(2).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
     })
 

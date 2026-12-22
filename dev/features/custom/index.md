@@ -2,7 +2,7 @@
 
 ## Field rules
 
-`Custom` of a field configurator adds a rule with your logic. The function gets the typed value of the field and a helper that builds errors with the location of the field:
+`Custom` of a field configurator adds a rule with your logic. The function gets the typed value of the field and a helper that builds errors with the location of the field. It is available directly on the base `Field`, so `As` is needed only when the same chain uses converted built-in rules:
 
 ```go
 package main
@@ -13,8 +13,6 @@ import (
     "strings"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -26,13 +24,13 @@ type Account struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Account](v, func(b valigo.Configurator[Account], a *Account) {
-        b.Field(&a.Login).As(str.Of).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, login string) []shared.Error {
+        b.Field(&a.Login).As(valigo.String).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, login string) []shared.Error {
             if strings.EqualFold(login, "admin") {
                 return []shared.Error{h.ErrorT(ctx, login, "Login %q is reserved", login)}
             }
             return nil
         })
-        b.Field(&a.Age).As(num.Of).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, age int) []shared.Error {
+        b.Field(&a.Age).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, age int) []shared.Error {
             if age%2 != 0 {
                 return []shared.Error{h.ErrorT(ctx, age, "Should be even")}
             }
@@ -132,7 +130,6 @@ import (
     "unicode/utf8"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -155,7 +152,7 @@ func main() {
 
     v := valigo.New()
     valigo.Configure[Post](v, func(b valigo.Configurator[Post], p *Post) {
-        b.Field(&p.Title).As(str.Of).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, title string) []shared.Error {
+        b.Field(&p.Title).As(valigo.String).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, title string) []shared.Error {
             if maxLen := limits.MaxTitle(ctx); utf8.RuneCountInString(title) > maxLen {
                 msg := shared.M("string.max_runes", "validation:string:Cannot be longer than %d characters", shared.P("max", maxLen))
                 return []shared.Error{h.ErrorMsg(ctx, title, msg)}

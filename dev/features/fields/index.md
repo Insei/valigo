@@ -3,10 +3,10 @@
 A rule can compare the value with the value of another field of the same object. The other field is passed by its pointer to the model, like the field itself, so its type is checked by the compiler and a pointer that isn't a field of the model panics in `Configure`:
 
 ```go
-b.Field(&o.EndsAt).As(timex.Of).AfterField(&o.StartsAt)
-b.Field(&o.Price).As(num.Of).MinField(&o.MinPrice).MaxField(&o.MaxPrice)
-b.Field(&u.Confirmation).As(str.Of).EqualField(&u.Password)
-b.Field(&u.Plan).As(eq.Of).EqualField(&u.CurrentPlan)
+b.Field(&o.EndsAt).As(valigo.Time).AfterField(&o.StartsAt)
+b.Field(&o.Price).As(valigo.Number).MinField(&o.MinPrice).MaxField(&o.MaxPrice)
+b.Field(&u.Confirmation).As(valigo.String).EqualField(&u.Password)
+b.Field(&u.Plan).As(valigo.Comparable).EqualField(&u.CurrentPlan)
 ```
 
 | Configurator                                                                     | Rule                | Fails when                    | Message                   |
@@ -18,10 +18,10 @@ b.Field(&u.Plan).As(eq.Of).EqualField(&u.CurrentPlan)
 | [time](https://insei.github.io/valigo/dev/features/time/index.md)                | `AfterField(&m.X)`  | the value isn't after `X`     | Should be after %s        |
 | [comparable values](https://insei.github.io/valigo/dev/features/values/index.md) | `EqualField(&m.X)`  | the value isn't equal to `X`  | Should be equal to %s     |
 
-- The other field has the type of the configurator: `string` for `str.Of`, the number type for `num.Of`, `time.Time` for `timex.Of`.
+- The other field has the type of the configurator: `string` for `valigo.String`, the number type for `valigo.Number`, `time.Time` for `valigo.Time`.
 - The message has the location of the other field, by the [location function](https://insei.github.io/valigo/dev/features/errors/#location-of-fields) of the validator: `Should be after StartsAt`, or `Should be after starts_at` with JSON paths.
 - The rule is skipped when the value or the value of the other field is [absent](https://insei.github.io/valigo/dev/features/absent/index.md), e.g. a field of a nil nested struct.
-- In `Each` the elements are compared with a field of the object: `e.As(timex.Of).AfterField(&m.StartsAt)`.
+- In `Each` the elements are compared with a field of the object: `e.As(valigo.Time).AfterField(&m.StartsAt)`.
 
 ## Example
 
@@ -35,8 +35,6 @@ import (
 
     "github.com/insei/valigo"
     "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
-    "github.com/insei/valigo/rules/timex"
 )
 
 type Auction struct {
@@ -51,9 +49,9 @@ type Auction struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Auction](v, func(b valigo.Configurator[Auction], a *Auction) {
-        b.Field(&a.EndsAt).As(timex.Of).AfterField(&a.StartsAt)
+        b.Field(&a.EndsAt).As(valigo.Time).AfterField(&a.StartsAt)
         b.Slice(&a.Bids).As(num.Slice).Each(func(bid *num.BaseConfigurator[int]) { bid.MinField(&a.MinBid) })
-        b.Field(&a.Repeat).As(str.Of).EqualField(&a.Password)
+        b.Field(&a.Repeat).As(valigo.String).EqualField(&a.Password)
     })
 
     start := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)

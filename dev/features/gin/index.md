@@ -28,7 +28,6 @@ import (
     "github.com/insei/valigo"
     vgin "github.com/insei/valigo/integrations/gin"
     "github.com/insei/valigo/problem"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -40,8 +39,8 @@ type SignUp struct {
 func main() {
     v := valigo.New(valigo.WithFieldLocationNamingFn(func(f fmap.Field) string { return f.GetTagPath("json", false) }))
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Email).As(str.Of).Required().Email()
-        b.Field(&s.Name).As(str.Of).Required().MaxRunes(16)
+        b.Field(&s.Email).As(valigo.String).Required().Email()
+        b.Field(&s.Name).As(valigo.String).Required().MaxRunes(16)
     })
     // the binding of gin validates by valigo, without the validation of its own tags
     binding.Validator = nil

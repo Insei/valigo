@@ -3,11 +3,11 @@
 The [`bench`](https://github.com/Insei/valigo/tree/main/bench) module compares valigo with [go-playground/validator](https://github.com/go-playground/validator), [ozzo-validation](https://github.com/go-ozzo/ozzo-validation), [zog](https://github.com/Oudwins/zog), [gookit/validate](https://github.com/gookit/validate) and hand-written Go code on the same struct and the same rules: a required name up to 64 characters, a required email, an age in `[18, 120]`, up to 5 required tags up to 16 characters and a required city of a nested struct. A test checks that the libraries find the same errors.
 
 ```go
-b.Field(&u.Name).As(str.Of).Required().MaxRunes(64)
-b.Field(&u.Email).As(str.Of).Required().Email()
-b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120)
+b.Field(&u.Name).As(valigo.String).Required().MaxRunes(64)
+b.Field(&u.Email).As(valigo.String).Required().Email()
+b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
 b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.Required().MaxRunes(16) })
-b.Field(&u.Address.City).As(str.Of).Required()
+b.Field(&u.Address.City).As(valigo.String).Required()
 ```
 
 ## Results

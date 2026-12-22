@@ -36,7 +36,7 @@ Every error returned by the first failed rule is kept, including multiple errors
 
 ```go
 valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-    b.Field(&u.Name).As(str.Of).Required()
+    b.Field(&u.Name).As(valigo.String).Required()
 })
 ```
 
@@ -63,7 +63,7 @@ valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
 })
 ```
 
-Types of the fields are checked by the compiler: `b.Field(&u.Age).As(str.Of)` doesn't compile for an `int` field, the conversions accept only the types they support.
+Types of the fields are checked by the compiler: `b.Field(&u.Age).As(valigo.String)` doesn't compile for an `int` field, the conversions accept only the types they support.
 
 ## Nested structs
 
@@ -77,7 +77,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
 )
 
 type Address struct {
@@ -94,8 +93,8 @@ type User struct {
 func main() {
     v := valigo.New()
     valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-        b.Field(&u.Home.City).As(str.Of).Required()
-        b.Field(&u.Work.City).As(str.Of).Required()
+        b.Field(&u.Home.City).As(valigo.String).Required()
+        b.Field(&u.Work.City).As(valigo.String).Required()
     })
 
     fmt.Println(v.Validate(context.Background(), &User{Work: &Address{}}))
@@ -120,7 +119,7 @@ Rules of nested types aren't inherited: configuring `Address` doesn't add its ru
 
 ```go
 func addressRules[T any](b valigo.Configurator[T], a *Address) {
-    b.Field(&a.City).As(str.Of).Required()
+    b.Field(&a.City).As(valigo.String).Required()
 }
 
 valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {

@@ -8,7 +8,7 @@ valigo validates Go structs by rules configured once with pointers to the fields
 
 # valigo
 
-**valigo** is a validation library for Go structs. Rules are configured once, in code, by pointers to the fields of a model: `b.Field(&u.Name).As(str.Of).Required().MaxLen(64)`. The compiler checks that a rule fits the field type and that its arguments have the field type, the validation itself doesn't allocate on valid objects, and error messages are translated.
+**valigo** is a validation library for Go structs. Rules are configured once, in code, by pointers to the fields of a model: `b.Field(&u.Name).As(valigo.String).Required().MaxLen(64)`. The compiler checks that a rule fits the field type and that its arguments have the field type, the validation itself doesn't allocate on valid objects, and error messages are translated.
 
 One-line ideology
 
@@ -33,7 +33,6 @@ import (
     "regexp"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
     "github.com/insei/valigo/rules/str"
 )
 
@@ -48,10 +47,10 @@ type User struct {
 func main() {
     v := valigo.New()
     valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-        b.Field(&u.Name).As(str.Of).Trim().Required().MaxLen(64)
-        b.Field(&u.Email).As(str.Of).Required().Email()
-        b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120)
-        b.Field(&u.Phone).As(str.Of).Regexp(regexp.MustCompile(`^\+\d{10,15}$`)) // a nil phone is skipped
+        b.Field(&u.Name).As(valigo.String).Trim().Required().MaxLen(64)
+        b.Field(&u.Email).As(valigo.String).Required().Email()
+        b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
+        b.Field(&u.Phone).As(valigo.String).Regexp(regexp.MustCompile(`^\+\d{10,15}$`)) // a nil phone is skipped
         b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) {
             tag.Trim().Required().MaxLen(16)
         })
@@ -103,10 +102,10 @@ What happens here:
 Rules are configured by pointers to the fields of the model, so the field and its type are known at compile time. `As` converts the field to the configurator of its type, and the conversion has a type constraint:
 
 ```go
-b.Field(&u.Name).As(str.Of).Required().MaxLen(64) // str.Of accepts string, *string and named strings
-b.Field(&u.ID).As(num.Of).Min(1)                  // Min takes an int64 for an int64 field
-b.Field(&u.ID).As(num.Of).Min("1")                // doesn't compile
-b.Field(&u.Age).As(str.Of)                        // doesn't compile: int does not satisfy ~string | *string
+b.Field(&u.Name).As(valigo.String).Required().MaxLen(64) // valigo.String accepts string, *string and named strings
+b.Field(&u.ID).As(valigo.Number).Min(1)                  // Min takes an int64 for an int64 field
+b.Field(&u.ID).As(valigo.Number).Min("1")                // doesn't compile
+b.Field(&u.Age).As(valigo.String)                        // doesn't compile: int does not satisfy ~string | *string
 ```
 
 A renamed field is renamed in the rules by the IDE, a removed field breaks the build instead of a silently skipped rule. Tag based validators keep the rules in strings, `validate:"required,max=64"`, and report a typo or a rule of a wrong type only at runtime.
@@ -124,9 +123,9 @@ The rules are built once by `Configure`. `Validate` reads the fields through pre
 A nil pointer field, a nil pointer to a slice and the fields of a nil nested struct are *absent*: every rule skips them, only `Required` fails. Optional fields need no special code:
 
 ```go
-b.Field(&u.Phone).As(str.Of).Regexp(phoneRe)    // nil Phone is valid, a set one must match
-b.Field(&u.Discount).As(num.Ptr).Max(50)         // nil Discount is valid
-b.Field(&u.Address.City).As(str.Of).Required()  // fails for a nil Address too
+b.Field(&u.Phone).As(valigo.String).Regexp(phoneRe)    // nil Phone is valid, a set one must match
+b.Field(&u.Discount).As(valigo.NumberPtr).Max(50)         // nil Discount is valid
+b.Field(&u.Address.City).As(valigo.String).Required()  // fails for a nil Address too
 ```
 
 ### Conditions and custom rules at every level
@@ -135,8 +134,8 @@ b.Field(&u.Address.City).As(str.Of).Required()  // fails for a nil Address too
 
 ```go
 smtp := b.When(func(_ context.Context, s *Sender) bool { return s.Type == "smtp" })
-smtp.Field(&s.Host).As(str.Of).Required()
-smtp.Field(&s.Port).As(num.Of).AnyOfInterval(1, 65535)
+smtp.Field(&s.Host).As(valigo.String).Required()
+smtp.Field(&s.Port).As(valigo.Number).AnyOfInterval(1, 65535)
 ```
 
 See [Conditions](https://insei.github.io/valigo/dev/features/conditions/index.md) and [Custom rules](https://insei.github.io/valigo/dev/features/custom/index.md).
@@ -158,7 +157,7 @@ How the libraries compare, by their documentation:
 
 ### Slices, maps and other fields
 
-The rules of a slice check the slice itself and, by `Each`, every element with the rules of its type; maps have `EachKey` and `EachValue`; a rule can compare a field with another one by its pointer — `b.Field(&o.EndsAt).As(timex.Of).AfterField(&o.StartsAt)` — with the type of the other field checked by the compiler. See [Slices](https://insei.github.io/valigo/dev/features/slices/index.md), [Maps](https://insei.github.io/valigo/dev/features/maps/index.md) and [Rules on other fields](https://insei.github.io/valigo/dev/features/fields/index.md).
+The rules of a slice check the slice itself and, by `Each`, every element with the rules of its type; maps have `EachKey` and `EachValue`; a rule can compare a field with another one by its pointer — `b.Field(&o.EndsAt).As(valigo.Time).AfterField(&o.StartsAt)` — with the type of the other field checked by the compiler. See [Slices](https://insei.github.io/valigo/dev/features/slices/index.md), [Maps](https://insei.github.io/valigo/dev/features/maps/index.md) and [Rules on other fields](https://insei.github.io/valigo/dev/features/fields/index.md).
 
 ### Ready for HTTP APIs
 
@@ -179,11 +178,11 @@ Every error has the message, the location and the value: `Tags[1]` for an elemen
 The [`bench`](https://github.com/Insei/valigo/tree/main/bench) module compares valigo with [go-playground/validator](https://github.com/go-playground/validator), [ozzo-validation](https://github.com/go-ozzo/ozzo-validation), [zog](https://github.com/Oudwins/zog), [gookit/validate](https://github.com/gookit/validate) and hand-written Go code on the same struct and the same rules: a required name up to 64 characters, a required email, an age in `[18, 120]`, up to 5 required tags up to 16 characters and a required city of a nested struct. A test checks that the libraries find the same errors.
 
 ```go
-b.Field(&u.Name).As(str.Of).Required().MaxRunes(64)
-b.Field(&u.Email).As(str.Of).Required().Email()
-b.Field(&u.Age).As(num.Of).AnyOfInterval(18, 120)
+b.Field(&u.Name).As(valigo.String).Required().MaxRunes(64)
+b.Field(&u.Email).As(valigo.String).Required().Email()
+b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
 b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.Required().MaxRunes(16) })
-b.Field(&u.Address.City).As(str.Of).Required()
+b.Field(&u.Address.City).As(valigo.String).Required()
 ```
 
 ## Results
@@ -245,9 +244,9 @@ Rules are still configured by pointers to the fields of the model, but the confi
 | `github.com/insei/valigo/str`, `github.com/insei/valigo/num`                       | `github.com/insei/valigo/rules/str`, `github.com/insei/valigo/rules/num`, also `rules/eq` and `rules/timex`                    |
 | `github.com/insei/valigo/uuid` of the core module                                  | the separate module `github.com/insei/valigo/rules/uuid`                                                                       |
 | —                                                                                  | the integrations are the separate modules `github.com/insei/valigo/integrations/huma`, `integrations/gin`, `integrations/echo` |
-| `b.String(&u.Name)`                                                                | `b.Field(&u.Name).As(str.Of)`                                                                                                  |
-| `b.Number(&u.Age)`                                                                 | `b.Field(&u.Age).As(num.Of)`                                                                                                   |
-| `b.Number(&u.Score)` for `*int`                                                    | `b.Field(&u.Score).As(num.Ptr)`                                                                                                |
+| `b.String(&u.Name)`                                                                | `b.Field(&u.Name).As(valigo.String)`                                                                                           |
+| `b.Number(&u.Age)`                                                                 | `b.Field(&u.Age).As(valigo.Number)`                                                                                            |
+| `b.Number(&u.Score)` for `*int`                                                    | `b.Field(&u.Score).As(valigo.NumberPtr)`                                                                                       |
 | `b.UUID(&u.ID)`                                                                    | `b.Field(&u.ID).As(vuuid.Of)` of the separate module `github.com/insei/valigo/rules/uuid`                                      |
 | `b.StringSlice(&u.Tags)`                                                           | `b.Slice(&u.Tags).As(str.Slice)`, for `*[]string`: `b.Field(&u.Tags).As(shared.SlicePtr).As(str.Slice)`                        |
 | `b.UUIDSlice(&u.IDs)`                                                              | `b.Slice(&u.IDs).As(vuuid.Slice)`                                                                                              |
@@ -264,7 +263,7 @@ Rules are still configured by pointers to the fields of the model, but the confi
 - `Validate` returns `nil` for a valid object, it returned an empty slice. Check `len(errs) > 0` or `errs != nil`, both work now.
 - A struct value is validated by a copy, it was silently skipped.
 - Nil pointers and the fields of nil nested structs are skipped by rules, they panicked; `Required` fails on them.
-- `Required` of `num.Of` fails on zero, it did nothing. `Required` of `num.Ptr` fails on nil.
+- `Required` of `valigo.Number` fails on zero, it did nothing. `Required` of `valigo.NumberPtr` fails on nil.
 - `AnyOfInterval(begin, end)` includes both ends.
 - The errors of slice elements have the index in the location: `Tags[1]`.
 - A field `When` isn't called for an absent value, it got the zero value.
@@ -273,7 +272,7 @@ Rules are still configured by pointers to the fields of the model, but the confi
 
 # For AI agents
 
-AI agents often write the code that uses a library, and a model trained before the typed configurator doesn't know its API: it writes `b.String(&u.Name)` of the old API instead of `b.Field(&u.Name).As(str.Of)`, or `Max(int64(5))` with an `any` argument. Give the agent the current documentation.
+AI agents often write the code that uses a library, and a model trained before the typed configurator doesn't know its API: it writes `b.String(&u.Name)` of the old API instead of `b.Field(&u.Name).As(valigo.String)`, or `Max(int64(5))` with an `any` argument. Give the agent the current documentation.
 
 ## The skill
 
@@ -323,15 +322,15 @@ How the rules are configured and composed.
 
 The built-in rules of every type.
 
-| Page                                                                             | What's inside                                                                                                                                                                              |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Strings](https://insei.github.io/valigo/dev/features/strings/index.md)          | `str.Of`: lengths, `AnyOf`, substrings, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `Datetime`, ISO codes, `CreditCard`, `Trim` |
-| [Numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)          | `num.Of`, `num.Ptr`: `Required`, `Min`, `Max`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude`                                                                                           |
-| [Time](https://insei.github.io/valigo/dev/features/time/index.md)                | `timex.Of`: `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture`                                                                                                                 |
-| [Comparable values](https://insei.github.io/valigo/dev/features/values/index.md) | `eq.Of`, `eq.Ptr`, `eq.Slice`: enums, bools — `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `Unique`                                                                                           |
-| [UUID](https://insei.github.io/valigo/dev/features/uuid/index.md)                | `uuid.Of` of the separate module: `Required`, `AnyOf`                                                                                                                                      |
-| [Slices](https://insei.github.io/valigo/dev/features/slices/index.md)            | `Slice` and the slice conversions: length rules, `Each` for the elements                                                                                                                   |
-| [Maps](https://insei.github.io/valigo/dev/features/maps/index.md)                | `Map`: length rules, `EachKey` and `EachValue` with conversions                                                                                                                            |
+| Page                                                                             | What's inside                                                                                                                                                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Strings](https://insei.github.io/valigo/dev/features/strings/index.md)          | `valigo.String`: lengths, `AnyOf`, substrings, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `Datetime`, ISO codes, `CreditCard`, `Trim` |
+| [Numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)          | `valigo.Number`, `valigo.NumberPtr`: `Required`, `Min`, `Max`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude`                                                                                  |
+| [Time](https://insei.github.io/valigo/dev/features/time/index.md)                | `valigo.Time`: `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture`                                                                                                                     |
+| [Comparable values](https://insei.github.io/valigo/dev/features/values/index.md) | `valigo.Comparable`, `valigo.ComparablePtr`, `eq.Slice`: enums, bools — `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `Unique`                                                                        |
+| [UUID](https://insei.github.io/valigo/dev/features/uuid/index.md)                | `uuid.Of` of the separate module: `Required`, `AnyOf`                                                                                                                                             |
+| [Slices](https://insei.github.io/valigo/dev/features/slices/index.md)            | `Slice` and the slice conversions: length rules, `Each` for the elements                                                                                                                          |
+| [Maps](https://insei.github.io/valigo/dev/features/maps/index.md)                | `Map`: length rules, `EachKey` and `EachValue` with conversions                                                                                                                                   |
 
 ## Errors
 
@@ -393,7 +392,7 @@ Every error returned by the first failed rule is kept, including multiple errors
 
 ```go
 valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-    b.Field(&u.Name).As(str.Of).Required()
+    b.Field(&u.Name).As(valigo.String).Required()
 })
 ```
 
@@ -420,7 +419,7 @@ valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
 })
 ```
 
-Types of the fields are checked by the compiler: `b.Field(&u.Age).As(str.Of)` doesn't compile for an `int` field, the conversions accept only the types they support.
+Types of the fields are checked by the compiler: `b.Field(&u.Age).As(valigo.String)` doesn't compile for an `int` field, the conversions accept only the types they support.
 
 ## Nested structs
 
@@ -434,7 +433,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
 )
 
 type Address struct {
@@ -451,8 +449,8 @@ type User struct {
 func main() {
     v := valigo.New()
     valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
-        b.Field(&u.Home.City).As(str.Of).Required()
-        b.Field(&u.Work.City).As(str.Of).Required()
+        b.Field(&u.Home.City).As(valigo.String).Required()
+        b.Field(&u.Work.City).As(valigo.String).Required()
     })
 
     fmt.Println(v.Validate(context.Background(), &User{Work: &Address{}}))
@@ -477,7 +475,7 @@ Rules of nested types aren't inherited: configuring `Address` doesn't add its ru
 
 ```go
 func addressRules[T any](b valigo.Configurator[T], a *Address) {
-    b.Field(&a.City).As(str.Of).Required()
+    b.Field(&a.City).As(valigo.String).Required()
 }
 
 valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
@@ -494,35 +492,37 @@ The configurator knows nothing about the types of the values. It has two methods
 - `b.Slice(&m.X)` returns `*shared.SliceFieldConfigurator[E]` of a `[]E` field, with the rules of the slice itself: `Required`, `MinLen`, `MaxLen`, `Custom`, `When` and `Each`;
 - `b.Map(&m.X)` returns `*shared.MapFieldConfigurator[K, V]` of a `map[K]V` field, with the rules of the map itself, `EachKey` and `EachValue`, see [Maps](https://insei.github.io/valigo/dev/features/maps/index.md).
 
-`As` converts a base configurator to the configurator of its type. A conversion is a function with a type constraint, so a conversion that doesn't fit the field doesn't compile:
+`As` converts a base configurator to the configurator of its type. The root `valigo` package catalogs the core conversions, so an IDE can suggest them after `valigo.`. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.
 
 ```go
-b.Field(&u.Name).As(str.Of).Required()       // string
-b.Field(&u.Discount).As(num.Ptr).Max(50)     // *int
+b.Field(&u.Name).As(valigo.String).Required()     // string
+b.Field(&u.Discount).As(valigo.NumberPtr).Max(50) // *int
 b.Slice(&u.Tags).MaxLen(5).As(str.Slice).Email()
 
-b.Field(&u.Age).As(str.Of)
+b.Field(&u.Age).As(valigo.String)
 // int does not satisfy ~string | *string (int missing in ~string | *string)
 ```
 
 ## Built-in conversions
 
-| Conversion        | Fields                                                  | Configurator                                                                                                                |
-| ----------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `str.Of`          | `string`, `*string`, named strings                      | [strings](https://insei.github.io/valigo/dev/features/strings/index.md)                                                     |
-| `num.Of`          | numbers and named numbers                               | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)                                                     |
-| `num.Slice`       | `Slice` of numbers                                      | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the number rules of elements                     |
-| `num.Ptr`         | pointers to numbers                                     | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md), `Required` checks only that the pointer isn't nil  |
-| `timex.Of`        | `time.Time`, `*time.Time`                               | [time](https://insei.github.io/valigo/dev/features/time/index.md)                                                           |
-| `eq.Of`, `eq.Ptr` | any `comparable` type and pointers to it: enums, `bool` | [comparable values](https://insei.github.io/valigo/dev/features/values/index.md)                                            |
-| `vuuid.Of`        | `uuid.UUID`, `*uuid.UUID` of `github.com/google/uuid`   | [uuid](https://insei.github.io/valigo/dev/features/uuid/index.md), the separate module `github.com/insei/valigo/rules/uuid` |
-| `str.Slice`       | `Slice` of strings, `*string` or named strings          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the string rules of elements                     |
-| `timex.Slice`     | `Slice` of `time.Time`, `*time.Time`                    | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the time rules of elements                       |
-| `eq.Slice`        | `Slice` of a `comparable` type                          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with `Unique` and the equality rules of elements      |
-| `vuuid.Slice`     | `Slice` of `uuid.UUID`, `*uuid.UUID`                    | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the uuid rules of elements                       |
-| `shared.SlicePtr` | `Field` of `*[]E`                                       | the slice configurator, a nil pointer is absent                                                                             |
+| Conversion                                  | Fields                                                  | Configurator                                                                                                                |
+| ------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `valigo.String`                             | `string`, `*string`, named strings                      | [strings](https://insei.github.io/valigo/dev/features/strings/index.md)                                                     |
+| `valigo.Number`                             | numbers and named numbers                               | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)                                                     |
+| `num.Slice`                                 | `Slice` of numbers                                      | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the number rules of elements                     |
+| `valigo.NumberPtr`                          | pointers to numbers                                     | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md), `Required` checks only that the pointer isn't nil  |
+| `valigo.Time`                               | `time.Time`, `*time.Time`                               | [time](https://insei.github.io/valigo/dev/features/time/index.md)                                                           |
+| `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable` type and pointers to it: enums, `bool` | [comparable values](https://insei.github.io/valigo/dev/features/values/index.md)                                            |
+| `vuuid.Of`                                  | `uuid.UUID`, `*uuid.UUID` of `github.com/google/uuid`   | [uuid](https://insei.github.io/valigo/dev/features/uuid/index.md), the separate module `github.com/insei/valigo/rules/uuid` |
+| `str.Slice`                                 | `Slice` of strings, `*string` or named strings          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the string rules of elements                     |
+| `timex.Slice`                               | `Slice` of `time.Time`, `*time.Time`                    | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the time rules of elements                       |
+| `eq.Slice`                                  | `Slice` of a `comparable` type                          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with `Unique` and the equality rules of elements      |
+| `vuuid.Slice`                               | `Slice` of `uuid.UUID`, `*uuid.UUID`                    | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the uuid rules of elements                       |
+| `shared.SlicePtr`                           | `Field` of `*[]E`                                       | the slice configurator, a nil pointer is absent                                                                             |
 
-The elements of a slice are converted in `Each`: `b.Slice(&m.Sizes).Each(func(e *shared.Field[int]) { e.As(num.Of).Min(1) })`.
+The elements of a slice are converted in `Each`: `b.Slice(&m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })`.
+
+The rule packages continue to expose their underlying conversions, such as `str.Of`, `num.Of` and `timex.Of`. The root catalog delegates to them without adding runtime work.
 
 ## The base rules
 
@@ -635,7 +635,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
     "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
@@ -654,10 +653,10 @@ type Order struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Order](v, func(b valigo.Configurator[Order], o *Order) {
-        b.Field(&o.Comment).As(str.Of).MaxLen(200)
-        b.Field(&o.Discount).As(num.Ptr).AnyOfInterval(1, 50)
+        b.Field(&o.Comment).As(valigo.String).MaxLen(200)
+        b.Field(&o.Discount).As(valigo.NumberPtr).AnyOfInterval(1, 50)
         b.Field(&o.Coupons).As(shared.SlicePtr).As(str.Slice).MaxLen(3)
-        b.Field(&o.Delivery.City).As(str.Of).Required()
+        b.Field(&o.Delivery.City).As(valigo.String).Required()
     })
 
     // nothing is set: only the Required rule fails
@@ -681,9 +680,9 @@ What `Required` checks depends on the type:
 
 | Conversion                         | Fails on                                         |
 | ---------------------------------- | ------------------------------------------------ |
-| `str.Of`                           | absent value, empty string                       |
-| `num.Of`                           | zero                                             |
-| `num.Ptr`                          | absent value; zero is a valid value of a pointer |
+| `valigo.String`                    | absent value, empty string                       |
+| `valigo.Number`                    | zero                                             |
+| `valigo.NumberPtr`                 | absent value; zero is a valid value of a pointer |
 | `uuid.Of`                          | absent value, `uuid.Nil`                         |
 | `Slice`, `str.Slice`, `uuid.Slice` | absent slice, empty slice                        |
 
@@ -707,8 +706,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
 )
 
 type Sender struct {
@@ -721,14 +718,14 @@ type Sender struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Sender](v, func(b valigo.Configurator[Sender], s *Sender) {
-        b.Field(&s.Type).As(str.Of).AnyOf("smtp", "http")
+        b.Field(&s.Type).As(valigo.String).AnyOf("smtp", "http")
 
         smtp := b.When(func(_ context.Context, s *Sender) bool { return s.Type == "smtp" })
-        smtp.Field(&s.SMTPHost).As(str.Of).Required()
-        smtp.Field(&s.SMTPPort).As(num.Of).AnyOfInterval(1, 65535)
+        smtp.Field(&s.SMTPHost).As(valigo.String).Required()
+        smtp.Field(&s.SMTPPort).As(valigo.Number).AnyOfInterval(1, 65535)
 
         http := b.When(func(_ context.Context, s *Sender) bool { return s.Type == "http" })
-        http.Field(&s.HTTPURL).As(str.Of).Required()
+        http.Field(&s.HTTPURL).As(valigo.String).Required()
     })
 
     fmt.Println(v.Validate(context.Background(), &Sender{Type: "smtp"}))
@@ -752,13 +749,13 @@ Output:
 `When` of a field configurator returns a configurator of the same field whose rules are applied only if the function returns true for the value of the field. The rules before `When` stay unconditional:
 
 ```go
-b.Field(&u.Website).As(str.Of).
+b.Field(&u.Website).As(valigo.String).
     Trim().                                                                  // always
     When(func(_ context.Context, v string) bool { return v != "" }).
     Regexp(urlRe)                                                            // only for a non-empty value
 ```
 
-The value is typed: `string` for `str.Of`, the number type for `num.Of` and `num.Ptr`, `uuid.UUID` for `uuid.Of`, and `shared.Elems[E]` for slices, see [Slices](https://insei.github.io/valigo/dev/features/slices/#custom-and-when).
+The value is typed: `string` for `valigo.String`, the number type for `valigo.Number` and `valigo.NumberPtr`, `uuid.UUID` for `uuid.Of`, and `shared.Elems[E]` for slices, see [Slices](https://insei.github.io/valigo/dev/features/slices/#custom-and-when).
 
 For an [absent value](https://insei.github.io/valigo/dev/features/absent/index.md) the condition isn't called and the rules after it are skipped, including `Required`.
 
@@ -774,7 +771,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -791,13 +787,13 @@ func main() {
     v := valigo.New()
     valigo.Configure[Customer](v, func(b valigo.Configurator[Customer], c *Customer) {
         // required_if=Kind company
-        b.When(func(_ context.Context, c *Customer) bool { return c.Kind == "company" }).Field(&c.TaxID).As(str.Of).Required()
+        b.When(func(_ context.Context, c *Customer) bool { return c.Kind == "company" }).Field(&c.TaxID).As(valigo.String).Required()
         // required_without=Email: a phone or an email
-        b.When(func(_ context.Context, c *Customer) bool { return c.Email == "" }).Field(&c.Phone).As(str.Of).Required()
+        b.When(func(_ context.Context, c *Customer) bool { return c.Email == "" }).Field(&c.Phone).As(valigo.String).Required()
         // required_with=Company: the title of the person in the company
-        b.When(func(_ context.Context, c *Customer) bool { return c.Company != "" }).Field(&c.Title).As(str.Of).Required()
+        b.When(func(_ context.Context, c *Customer) bool { return c.Company != "" }).Field(&c.Title).As(valigo.String).Required()
         // excluded_unless=Kind company
-        b.When(func(_ context.Context, c *Customer) bool { return c.Kind != "company" }).Field(&c.Company).As(str.Of).
+        b.When(func(_ context.Context, c *Customer) bool { return c.Kind != "company" }).Field(&c.Company).
             Custom(func(ctx context.Context, h *shared.FieldCustomHelper, company string) []shared.Error {
                 if company != "" {
                     return []shared.Error{h.ErrorT(ctx, company, "Only companies have a company")}
@@ -826,7 +822,7 @@ A condition on several fields can also be written as a [struct custom rule](http
 
 ## Field rules
 
-`Custom` of a field configurator adds a rule with your logic. The function gets the typed value of the field and a helper that builds errors with the location of the field:
+`Custom` of a field configurator adds a rule with your logic. The function gets the typed value of the field and a helper that builds errors with the location of the field. It is available directly on the base `Field`, so `As` is needed only when the same chain uses converted built-in rules:
 
 ```go
 package main
@@ -837,8 +833,6 @@ import (
     "strings"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -850,13 +844,13 @@ type Account struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Account](v, func(b valigo.Configurator[Account], a *Account) {
-        b.Field(&a.Login).As(str.Of).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, login string) []shared.Error {
+        b.Field(&a.Login).As(valigo.String).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, login string) []shared.Error {
             if strings.EqualFold(login, "admin") {
                 return []shared.Error{h.ErrorT(ctx, login, "Login %q is reserved", login)}
             }
             return nil
         })
-        b.Field(&a.Age).As(num.Of).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, age int) []shared.Error {
+        b.Field(&a.Age).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, age int) []shared.Error {
             if age%2 != 0 {
                 return []shared.Error{h.ErrorT(ctx, age, "Should be even")}
             }
@@ -956,7 +950,6 @@ import (
     "unicode/utf8"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -979,7 +972,7 @@ func main() {
 
     v := valigo.New()
     valigo.Configure[Post](v, func(b valigo.Configurator[Post], p *Post) {
-        b.Field(&p.Title).As(str.Of).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, title string) []shared.Error {
+        b.Field(&p.Title).As(valigo.String).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, title string) []shared.Error {
             if maxLen := limits.MaxTitle(ctx); utf8.RuneCountInString(title) > maxLen {
                 msg := shared.M("string.max_runes", "validation:string:Cannot be longer than %d characters", shared.P("max", maxLen))
                 return []shared.Error{h.ErrorMsg(ctx, title, msg)}
@@ -1012,10 +1005,10 @@ The module [`examples/limits`](https://github.com/Insei/valigo/tree/main/example
 A rule can compare the value with the value of another field of the same object. The other field is passed by its pointer to the model, like the field itself, so its type is checked by the compiler and a pointer that isn't a field of the model panics in `Configure`:
 
 ```go
-b.Field(&o.EndsAt).As(timex.Of).AfterField(&o.StartsAt)
-b.Field(&o.Price).As(num.Of).MinField(&o.MinPrice).MaxField(&o.MaxPrice)
-b.Field(&u.Confirmation).As(str.Of).EqualField(&u.Password)
-b.Field(&u.Plan).As(eq.Of).EqualField(&u.CurrentPlan)
+b.Field(&o.EndsAt).As(valigo.Time).AfterField(&o.StartsAt)
+b.Field(&o.Price).As(valigo.Number).MinField(&o.MinPrice).MaxField(&o.MaxPrice)
+b.Field(&u.Confirmation).As(valigo.String).EqualField(&u.Password)
+b.Field(&u.Plan).As(valigo.Comparable).EqualField(&u.CurrentPlan)
 ```
 
 | Configurator                                                                     | Rule                | Fails when                    | Message                   |
@@ -1027,10 +1020,10 @@ b.Field(&u.Plan).As(eq.Of).EqualField(&u.CurrentPlan)
 | [time](https://insei.github.io/valigo/dev/features/time/index.md)                | `AfterField(&m.X)`  | the value isn't after `X`     | Should be after %s        |
 | [comparable values](https://insei.github.io/valigo/dev/features/values/index.md) | `EqualField(&m.X)`  | the value isn't equal to `X`  | Should be equal to %s     |
 
-- The other field has the type of the configurator: `string` for `str.Of`, the number type for `num.Of`, `time.Time` for `timex.Of`.
+- The other field has the type of the configurator: `string` for `valigo.String`, the number type for `valigo.Number`, `time.Time` for `valigo.Time`.
 - The message has the location of the other field, by the [location function](https://insei.github.io/valigo/dev/features/errors/#location-of-fields) of the validator: `Should be after StartsAt`, or `Should be after starts_at` with JSON paths.
 - The rule is skipped when the value or the value of the other field is [absent](https://insei.github.io/valigo/dev/features/absent/index.md), e.g. a field of a nil nested struct.
-- In `Each` the elements are compared with a field of the object: `e.As(timex.Of).AfterField(&m.StartsAt)`.
+- In `Each` the elements are compared with a field of the object: `e.As(valigo.Time).AfterField(&m.StartsAt)`.
 
 ## Example
 
@@ -1044,8 +1037,6 @@ import (
 
     "github.com/insei/valigo"
     "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
-    "github.com/insei/valigo/rules/timex"
 )
 
 type Auction struct {
@@ -1060,9 +1051,9 @@ type Auction struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Auction](v, func(b valigo.Configurator[Auction], a *Auction) {
-        b.Field(&a.EndsAt).As(timex.Of).AfterField(&a.StartsAt)
+        b.Field(&a.EndsAt).As(valigo.Time).AfterField(&a.StartsAt)
         b.Slice(&a.Bids).As(num.Slice).Each(func(bid *num.BaseConfigurator[int]) { bid.MinField(&a.MinBid) })
-        b.Field(&a.Repeat).As(str.Of).EqualField(&a.Password)
+        b.Field(&a.Repeat).As(valigo.String).EqualField(&a.Password)
     })
 
     start := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
@@ -1106,7 +1097,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
 )
 
 type Address struct {
@@ -1128,7 +1118,7 @@ func main() {
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
         b.Tags("validate")
         // the rules in code with the tags
-        b.Field(&s.Nick).As(str.Of).Trim().Alphanumeric()
+        b.Field(&s.Nick).As(valigo.String).Trim().Alphanumeric()
     })
 
     errs := v.ValidateTyped(context.Background(), &SignUp{
@@ -1209,7 +1199,7 @@ These tags panic in `Configure`: a typo or an unsupported rule doesn't turn into
 
 # Strings
 
-`str.Of` converts a `string` field, a `*string` field or a field of a named string type to the string configurator:
+`valigo.String` converts a `string` field, a `*string` field or a field of a named string type to the string configurator:
 
 ```go
 type Status string
@@ -1220,9 +1210,9 @@ type User struct {
     Status   Status
 }
 
-b.Field(&u.Name).As(str.Of).Trim().Required().MaxLen(64)
-b.Field(&u.Nickname).As(str.Of).MinLen(3) // a nil Nickname is skipped
-b.Field(&u.Status).As(str.Of).AnyOf("active", "blocked")
+b.Field(&u.Name).As(valigo.String).Trim().Required().MaxLen(64)
+b.Field(&u.Nickname).As(valigo.String).MinLen(3) // a nil Nickname is skipped
+b.Field(&u.Status).As(valigo.String).AnyOf("active", "blocked")
 ```
 
 Slices of strings are converted by `str.Slice`, see [Slices](https://insei.github.io/valigo/dev/features/slices/index.md).
@@ -1296,7 +1286,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
 )
 
 type Webhook struct {
@@ -1309,10 +1298,10 @@ type Webhook struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Webhook](v, func(b valigo.Configurator[Webhook], w *Webhook) {
-        b.Field(&w.URL).As(str.Of).Required().URL().Prefix("https://")
-        b.Field(&w.Host).As(str.Of).Hostname()
-        b.Field(&w.ClientIP).As(str.Of).When(func(_ context.Context, ip string) bool { return ip != "" }).IP()
-        b.Field(&w.Secret).As(str.Of).Alphanumeric().MinRunes(16)
+        b.Field(&w.URL).As(valigo.String).Required().URL().Prefix("https://")
+        b.Field(&w.Host).As(valigo.String).Hostname()
+        b.Field(&w.ClientIP).As(valigo.String).When(func(_ context.Context, ip string) bool { return ip != "" }).IP()
+        b.Field(&w.Secret).As(valigo.String).Alphanumeric().MinRunes(16)
     })
 
     for _, err := range v.Validate(context.Background(), &Webhook{URL: "http://example.com", Host: "my_host", Secret: "s3cr3t!"}) {
@@ -1335,7 +1324,7 @@ Cannot be shorter than 16 characters (Secret: s3cr3t!)
 `Trim()` removes the leading and trailing whitespace of the value **in the validated object**. Rules run in the order of the chain, so the rules after `Trim` check the trimmed value:
 
 ```go
-b.Field(&u.Name).As(str.Of).Trim().Required() // "   " fails, "  Ann " becomes "Ann"
+b.Field(&u.Name).As(valigo.String).Trim().Required() // "   " fails, "  Ann " becomes "Ann"
 ```
 
 The struct is validated in place, `Validate(ctx, &user)` trims `user.Name`. See the copy semantics of the values passed by value in [Errors](https://insei.github.io/valigo/dev/features/errors/#validate-and-validatetyped).
@@ -1363,7 +1352,7 @@ type Product struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Product](v, func(b valigo.Configurator[Product], p *Product) {
-        b.Field(&p.SKU).As(str.Of).Regexp(regexp.MustCompile(`^[A-Z]{3}-\d{4}$`), str.WithRegexpLocaleKey("Should look like ABC-1234"))
+        b.Field(&p.SKU).As(valigo.String).Regexp(regexp.MustCompile(`^[A-Z]{3}-\d{4}$`), str.WithRegexpLocaleKey("Should look like ABC-1234"))
     })
     fmt.Println(v.Validate(context.Background(), &Product{SKU: "abc-1"}))
 }
@@ -1377,7 +1366,7 @@ Output:
 
 # Numbers
 
-`num.Of` converts a numeric field to the number configurator, `num.Ptr` — a pointer to a numeric field. Supported types are `int`, `int8`, `int16`, `int32`, `int64`, `uint`, `uint8`, `uint16`, `uint32`, `uint64`, `float32`, `float64` and named types based on them.
+`valigo.Number` converts a numeric field to the number configurator, `valigo.NumberPtr` — a pointer to a numeric field. Supported types are `int`, `int8`, `int16`, `int32`, `int64`, `uint`, `uint8`, `uint16`, `uint32`, `uint64`, `float32`, `float64` and named types based on them.
 
 The arguments of the rules have the type of the field. Untyped constants fit any numeric type, a value of another type doesn't compile:
 
@@ -1391,14 +1380,14 @@ type Product struct {
     Discount *uint8
 }
 
-b.Field(&p.Stock).As(num.Of).Min(0)
-b.Field(&p.Price).As(num.Of).AnyOfInterval(1, 1_000_000) // the arguments are Price
-b.Field(&p.Rating).As(num.Of).Max(5)
-b.Field(&p.Discount).As(num.Ptr).Max(90)                 // a nil Discount is skipped
+b.Field(&p.Stock).As(valigo.Number).Min(0)
+b.Field(&p.Price).As(valigo.Number).AnyOfInterval(1, 1_000_000) // the arguments are Price
+b.Field(&p.Rating).As(valigo.Number).Max(5)
+b.Field(&p.Discount).As(valigo.NumberPtr).Max(90)                 // a nil Discount is skipped
 
 var limit int32 = 10
-b.Field(&p.Stock).As(num.Of).Max(limit) // doesn't compile: int32 isn't int
-b.Field(&p.Discount).As(num.Of)         // doesn't compile: *uint8 isn't a number, use num.Ptr
+b.Field(&p.Stock).As(valigo.Number).Max(limit) // doesn't compile: int32 isn't int
+b.Field(&p.Discount).As(valigo.Number)         // doesn't compile: *uint8 isn't a number, use valigo.NumberPtr
 ```
 
 Slices of numbers are converted by `num.Slice`: `b.Slice(&p.Sizes).As(num.Slice).Each(func(e *num.BaseConfigurator[int]) { e.Min(1) })`, see [Slices](https://insei.github.io/valigo/dev/features/slices/index.md).
@@ -1407,7 +1396,7 @@ Slices of numbers are converted by `num.Slice`: `b.Slice(&p.Sizes).As(num.Slice)
 
 | Rule                                    | Fails when                                                                                                                                             | Message                                                                                                                                 |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `Required()`                            | `num.Of`: the value is zero; `num.Ptr`: the value is absent                                                                                            | Should be fulfilled                                                                                                                     |
+| `Required()`                            | `valigo.Number`: the value is zero; `valigo.NumberPtr`: the value is absent                                                                            | Should be fulfilled                                                                                                                     |
 | `Min(n)`                                | the value is less than `n`                                                                                                                             | Cannot be less than %v                                                                                                                  |
 | `Max(n)`                                | the value is greater than `n`                                                                                                                          | Cannot be greater than %v                                                                                                               |
 | `GreaterThan(n)`, `LessThan(n)`         | the value isn't greater / less than `n`                                                                                                                | Should be greater than %v, Should be less than %v                                                                                       |
@@ -1421,7 +1410,7 @@ Slices of numbers are converted by `num.Slice`: `b.Slice(&p.Sizes).As(num.Slice)
 
 ## Zero and absent
 
-Zero is a valid value of a pointer: `b.Field(&p.Discount).As(num.Ptr).Required()` passes for a pointer to `0` and fails for `nil`. Use a pointer field when zero must be distinguished from "not set", e.g. in PATCH requests:
+Zero is a valid value of a pointer: `b.Field(&p.Discount).As(valigo.NumberPtr).Required()` passes for a pointer to `0` and fails for `nil`. Use a pointer field when zero must be distinguished from "not set", e.g. in PATCH requests:
 
 ```go
 package main
@@ -1431,7 +1420,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
 )
 
 type UpdateProduct struct {
@@ -1441,7 +1429,7 @@ type UpdateProduct struct {
 func main() {
     v := valigo.New()
     valigo.Configure[UpdateProduct](v, func(b valigo.Configurator[UpdateProduct], p *UpdateProduct) {
-        b.Field(&p.Stock).As(num.Ptr).Min(0)
+        b.Field(&p.Stock).As(valigo.NumberPtr).Min(0)
     })
 
     zero, negative := 0, -1
@@ -1461,7 +1449,7 @@ Output:
 
 # Time
 
-`timex.Of` converts a `time.Time` field or a `*time.Time` field to the time configurator, `timex.Slice` — a slice of them:
+`valigo.Time` converts a `time.Time` field or a `*time.Time` field to the time configurator, `timex.Slice` — a slice of them:
 
 ```go
 type Booking struct {
@@ -1470,8 +1458,8 @@ type Booking struct {
     Reminders []time.Time
 }
 
-b.Field(&bk.CheckIn).As(timex.Of).Required().InFuture()
-b.Field(&bk.CheckOut).As(timex.Of).After(start) // a nil CheckOut is skipped
+b.Field(&bk.CheckIn).As(valigo.Time).Required().InFuture()
+b.Field(&bk.CheckOut).As(valigo.Time).After(start) // a nil CheckOut is skipped
 b.Slice(&bk.Reminders).As(timex.Slice).MaxLen(3).Each(func(r *timex.BaseConfigurator) { r.InFuture() })
 ```
 
@@ -1504,7 +1492,6 @@ import (
     "time"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/timex"
 )
 
 type Report struct {
@@ -1518,8 +1505,8 @@ func main() {
 
     v := valigo.New()
     valigo.Configure[Report](v, func(b valigo.Configurator[Report], r *Report) {
-        b.Field(&r.From).As(timex.Of).Required().Between(start, end)
-        b.Field(&r.To).As(timex.Of).Before(end)
+        b.Field(&r.From).As(valigo.Time).Required().Between(start, end)
+        b.Field(&r.To).As(valigo.Time).Before(end)
     })
 
     late := end.AddDate(0, 1, 0)
@@ -1537,7 +1524,7 @@ Output:
 
 # Comparable values
 
-`eq.Of` converts a field of any `comparable` type — an enum of a named type, a `bool`, a number, a string — to the configurator of equality rules. `eq.Ptr` converts a pointer to such a field, `eq.Slice` — a slice of them:
+`valigo.Comparable` converts a field of any `comparable` type — an enum of a named type, a `bool`, a number, a string — to the configurator of equality rules. `valigo.ComparablePtr` converts a pointer to such a field, `eq.Slice` — a slice of them:
 
 ```go
 type Status string
@@ -1547,19 +1534,19 @@ const (
     Blocked Status = "blocked"
 )
 
-b.Field(&u.Status).As(eq.Of).Required().OneOf(Active, Blocked) // the arguments are Status
-b.Field(&u.Agreed).As(eq.Of).Equal(true)                        // a bool
-b.Field(&u.Role).As(eq.Ptr).OneOf(Admin, Editor)                // a nil Role is skipped
+b.Field(&u.Status).As(valigo.Comparable).Required().OneOf(Active, Blocked) // the arguments are Status
+b.Field(&u.Agreed).As(valigo.Comparable).Equal(true)                        // a bool
+b.Field(&u.Role).As(valigo.ComparablePtr).OneOf(Admin, Editor)                // a nil Role is skipped
 b.Slice(&u.Roles).As(eq.Slice).Unique()
 ```
 
-For strings and numbers [`str.Of`](https://insei.github.io/valigo/dev/features/strings/index.md) and [`num.Of`](https://insei.github.io/valigo/dev/features/numbers/index.md) have more rules, `eq.Of` is for the types without their own configurator. `eq.Of` of a pointer field compares the pointers, use `eq.Ptr` to compare the values.
+For strings and numbers [`valigo.String`](https://insei.github.io/valigo/dev/features/strings/index.md) and [`valigo.Number`](https://insei.github.io/valigo/dev/features/numbers/index.md) have more rules, `valigo.Comparable` is for the types without their own configurator. `valigo.Comparable` of a pointer field compares the pointers, use `valigo.ComparablePtr` to compare the values.
 
 ## Rules
 
 | Rule                  | Fails when                                                                                                                                    | Message                                                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `Required()`          | `eq.Of`: the value is zero; `eq.Ptr`: the value is absent                                                                                     | Should be fulfilled                                                                                                                     |
+| `Required()`          | `valigo.Comparable`: the value is zero; `valigo.ComparablePtr`: the value is absent                                                           | Should be fulfilled                                                                                                                     |
 | `OneOf(values...)`    | the value isn't one of `values`                                                                                                               | Only %v values is allowed                                                                                                               |
 | `NotOneOf(values...)` | the value is one of `values`                                                                                                                  | Values %v are not allowed                                                                                                               |
 | `Equal(v)`            | the value isn't `v`                                                                                                                           | Should be %v                                                                                                                            |
@@ -1606,8 +1593,8 @@ type SignUp struct {
 func main() {
     v := valigo.New()
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Plan).As(eq.Of).Required().OneOf(Free, Pro)
-        b.Field(&s.Terms).As(eq.Of).Equal(true)
+        b.Field(&s.Plan).As(valigo.Comparable).Required().OneOf(Free, Pro)
+        b.Field(&s.Terms).As(valigo.Comparable).Equal(true)
         b.Slice(&s.Features).As(eq.Slice).MaxLen(5).Unique()
     })
 
@@ -1647,7 +1634,7 @@ type Comment struct {
 }
 
 b.Field(&c.ID).As(vuuid.Of).Required()
-b.Field(&c.ParentID).As(vuuid.Of).Custom(notDeleted) // a nil ParentID is skipped
+b.Field(&c.ParentID).Custom(notDeleted) // a nil ParentID is skipped
 b.Slice(&c.Mentions).As(vuuid.Slice).MaxLen(10).AnyOf(allowed...)
 ```
 
@@ -1730,7 +1717,7 @@ The rules of the configurator check **the slice itself**, the rules inside `Each
 | `MaxLen(n)`  | the slice has more than `n` elements | Cannot contain more than %d elements      |
 | `Each(fn)`   | —                                    | `fn` configures the rules of the elements |
 
-`Trim`, `Regexp` and `Email` of `str.Slice` and `AnyOf` of `uuid.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(num.Ptr).Max(100)` for `[]*int`.
+`Trim`, `Regexp` and `Email` of `str.Slice` and `AnyOf` of `uuid.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
 
 ```go
 package main
@@ -1794,7 +1781,7 @@ The location of an element error has the index of the element, the errors of the
 `Custom` and `When` of the slice configurators get the elements as `shared.Elems[E]`, a view over `[]E` and `[]*E` without copying:
 
 ```go
-b.Slice(&p.Tags).As(str.Slice).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, tags shared.Elems[string]) []shared.Error {
+b.Slice(&p.Tags).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, tags shared.Elems[string]) []shared.Error {
     seen := make(map[string]bool, tags.Len())
     for _, tag := range tags.All() { // tag is *string, nil for nil elements of []*string
         if tag != nil && seen[*tag] {
@@ -1816,7 +1803,7 @@ b.Slice(&p.Tags).As(str.Slice).Custom(func(ctx context.Context, h *shared.FieldC
 
 ```go
 b.Slice(&p.Limits).Each(func(limit *shared.Field[*int]) {
-    limit.As(num.Ptr).Required().Max(100)
+    limit.As(valigo.NumberPtr).Required().Max(100)
 })
 ```
 
@@ -1826,9 +1813,9 @@ b.Slice(&p.Limits).Each(func(limit *shared.Field[*int]) {
 
 ```go
 b.Map(&s.Labels).Required().MaxLen(10).
-    EachKey(func(k *shared.Field[string]) { k.As(str.Of).Alphanumeric().MaxLen(32) }).
-    EachValue(func(v *shared.Field[string]) { v.As(str.Of).MaxLen(64) })
-b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(num.Of).AnyOfInterval(1, 65535) })
+    EachKey(func(k *shared.Field[string]) { k.As(valigo.String).Alphanumeric().MaxLen(32) }).
+    EachValue(func(v *shared.Field[string]) { v.As(valigo.String).MaxLen(64) })
+b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(valigo.Number).AnyOfInterval(1, 65535) })
 ```
 
 ## Rules
@@ -1859,8 +1846,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -1873,9 +1858,9 @@ func main() {
     v := valigo.New()
     valigo.Configure[Service](v, func(b valigo.Configurator[Service], s *Service) {
         b.Map(&s.Labels).Required().MaxLen(10).
-            EachKey(func(k *shared.Field[string]) { k.As(str.Of).Alphanumeric() }).
-            EachValue(func(v *shared.Field[string]) { v.As(str.Of).MaxLen(5) })
-        b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(num.Of).AnyOfInterval(1, 65535) })
+            EachKey(func(k *shared.Field[string]) { k.As(valigo.String).Alphanumeric() }).
+            EachValue(func(v *shared.Field[string]) { v.As(valigo.String).MaxLen(5) })
+        b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(valigo.Number).AnyOfInterval(1, 65535) })
     })
 
     errs := v.Validate(context.Background(), &Service{
@@ -1962,9 +1947,6 @@ import (
     "time"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
-    "github.com/insei/valigo/rules/timex"
 )
 
 type Event struct {
@@ -1977,9 +1959,9 @@ type Event struct {
 func main() {
     v := valigo.New(valigo.WithErrorFields(valigo.StructuredErrorFields))
     valigo.Configure[Event](v, func(b valigo.Configurator[Event], e *Event) {
-        b.Field(&e.Title).As(str.Of).MaxLen(5)
-        b.Field(&e.Seats).As(num.Of).AnyOfInterval(1, 100)
-        b.Field(&e.EndsAt).As(timex.Of).AfterField(&e.StartsAt)
+        b.Field(&e.Title).As(valigo.String).MaxLen(5)
+        b.Field(&e.Seats).As(valigo.Number).AnyOfInterval(1, 100)
+        b.Field(&e.EndsAt).As(valigo.Time).AfterField(&e.StartsAt)
     })
 
     start := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
@@ -2066,8 +2048,8 @@ func main() {
         return field.GetTagPath("json", false)
     }))
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Email).As(str.Of).Email()
-        b.Field(&s.Address.City).As(str.Of).Required()
+        b.Field(&s.Email).As(valigo.String).Email()
+        b.Field(&s.Address.City).As(valigo.String).Required()
         b.Slice(&s.Tags).As(str.Slice).Email()
     })
 
@@ -2227,7 +2209,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
     "github.com/insei/valigo/translator"
 )
@@ -2256,7 +2237,7 @@ func main() {
 
     v := valigo.New(valigo.WithTranslator(t))
     valigo.Configure[Account](v, func(b valigo.Configurator[Account], a *Account) {
-        b.Field(&a.Login).As(str.Of).MinLen(3).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, login string) []shared.Error {
+        b.Field(&a.Login).As(valigo.String).MinLen(3).Custom(func(ctx context.Context, h *shared.FieldCustomHelper, login string) []shared.Error {
             if login == "root" {
                 return []shared.Error{h.ErrorT(ctx, login, reservedKey, login)}
             }
@@ -2360,7 +2341,7 @@ func main() {
         valigo.WithErrorsTransformer(problem.Transformer(problem.WithType("https://example.com/problems/validation"))),
     )
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Email).As(str.Of).Required().Email()
+        b.Field(&s.Email).As(valigo.String).Required().Email()
         b.Slice(&s.Tags).As(str.Slice).MaxLen(2).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
     })
 
@@ -2511,7 +2492,6 @@ import (
     "github.com/danielgtaylor/huma/v2/adapters/humago"
     "github.com/insei/valigo"
     vhuma "github.com/insei/valigo/integrations/huma"
-    "github.com/insei/valigo/rules/num"
     "github.com/insei/valigo/rules/str"
 )
 
@@ -2527,8 +2507,8 @@ var validator = valigo.New(valigo.WithFieldLocationNamingFn(vhuma.Location))
 
 func init() {
     valigo.Configure[CreateUserInput](validator, func(b valigo.Configurator[CreateUserInput], i *CreateUserInput) {
-        b.Field(&i.Limit).As(num.Of).Max(100)
-        b.Field(&i.Body.Email).As(str.Of).Email()
+        b.Field(&i.Limit).As(valigo.Number).Max(100)
+        b.Field(&i.Body.Email).As(valigo.String).Email()
         b.Slice(&i.Body.Tags).As(str.Slice).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
     })
 }
@@ -2621,8 +2601,8 @@ type CreateUserInput struct {
 func main() {
     validator := valigo.New(valigo.WithFieldLocationNamingFn(vhuma.Location))
     valigo.Configure[CreateUserInput](validator, func(b valigo.Configurator[CreateUserInput], i *CreateUserInput) {
-        b.Field(&i.Body.Name).As(str.Of).MaxRunes(64)
-        b.Field(&i.Body.Email).As(str.Of).Required().Email()
+        b.Field(&i.Body.Name).As(valigo.String).MaxRunes(64)
+        b.Field(&i.Body.Email).As(valigo.String).Required().Email()
         b.Slice(&i.Body.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
     })
 
@@ -2707,7 +2687,6 @@ import (
     "github.com/insei/valigo"
     vgin "github.com/insei/valigo/integrations/gin"
     "github.com/insei/valigo/problem"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -2719,8 +2698,8 @@ type SignUp struct {
 func main() {
     v := valigo.New(valigo.WithFieldLocationNamingFn(func(f fmap.Field) string { return f.GetTagPath("json", false) }))
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Email).As(str.Of).Required().Email()
-        b.Field(&s.Name).As(str.Of).Required().MaxRunes(16)
+        b.Field(&s.Email).As(valigo.String).Required().Email()
+        b.Field(&s.Name).As(valigo.String).Required().MaxRunes(16)
     })
     // the binding of gin validates by valigo, without the validation of its own tags
     binding.Validator = nil
@@ -2788,7 +2767,6 @@ import (
 
     "github.com/insei/valigo"
     vecho "github.com/insei/valigo/integrations/echo"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
     "github.com/labstack/echo/v4"
 )
@@ -2800,7 +2778,7 @@ type SignUp struct {
 func main() {
     v := valigo.New()
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Email).As(str.Of).Required().Email()
+        b.Field(&s.Email).As(valigo.String).Required().Email()
     })
 
     e := echo.New()
@@ -2861,7 +2839,6 @@ import (
 
     "github.com/insei/valigo"
     "github.com/insei/valigo/integrations/goi18n"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/translator"
     "github.com/nicksnyder/go-i18n/v2/i18n"
     "golang.org/x/text/language"
@@ -2885,8 +2862,8 @@ func main() {
     tr := translator.New(translator.WithSources(goi18n.Source(bundle), translator.Embedded()))
     v := valigo.New(valigo.WithTranslator(tr))
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Name).As(str.Of).MaxRunes(3)
-        b.Field(&s.Email).As(str.Of).Email()
+        b.Field(&s.Name).As(valigo.String).MaxRunes(3)
+        b.Field(&s.Email).As(valigo.String).Email()
     })
 
     ctx := translator.ContextWithLanguages(context.Background(), "ru")
@@ -2916,7 +2893,7 @@ The descriptor knows the offset of the field and the chain of the nested pointer
 
 ## Typed rules
 
-The configurator methods are generic: `Field[F any](p *F) *shared.Field[F]`, `Slice[E any](p *[]E)`. The type of the field becomes the type parameter of the base configurator. `As` is a generic method too, it takes a conversion with a type constraint, `str.Of[S ~string | *string](f *shared.Field[S])`: the compiler checks the constraint against the type of the field, and the conversion fixes the types of the rule arguments.
+The configurator methods are generic: `Field[F any](p *F) *shared.Field[F]`, `Slice[E any](p *[]E)`. The type of the field becomes the type parameter of the base configurator. `As` is a generic method too, it takes a conversion with a type constraint, `valigo.String[S ~string | *string](f *shared.Field[S])`: the compiler checks the constraint against the type of the field, and the conversion fixes the types of the rule arguments.
 
 Every typed configurator is a thin wrapper over one core type, `shared.Field[T]`. It has four primitives, all built-in rules are made of them:
 
@@ -2945,16 +2922,16 @@ The rules append their errors to one pooled buffer of the validation, and `Valid
 
 ## Packages
 
-| Package                                                                              | Contents                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valigo`                                                                             | `Validator`, `Configure`, `Configurator` with `Field`, `Slice`, `Map`, `When`, `Custom` and `Tags`, options                                                                              |
-| `internal/zero`, `internal/helper`, `internal/tags`                                  | the allocation of the models of `Configure`, the helper of the errors with the translator and the locations, the rules of the tags                                                       |
-| `shared`                                                                             | the rules core `Field[T]`, slice configurator and `Elems[E]`, `As` and the conversions `Deref`, `Retype`, `RetypeSlice`, `SlicePtr`, `SliceRules`, `Error`, helpers                      |
-| `rules/str`, `rules/num`, `rules/timex`, `rules/eq`                                  | configurators of strings, numbers, times and comparable values built on `shared.Field[T]`, their conversions `str.Of`, `num.Of`, `num.Ptr`, `timex.Of`, `eq.Of`... and slice conversions |
-| `problem`                                                                            | the problem details of RFC 9457                                                                                                                                                          |
-| `github.com/insei/valigo/rules/uuid`                                                 | the separate module with the rules of `github.com/google/uuid`, the core doesn't depend on a uuid package                                                                                |
-| `github.com/insei/valigo/integrations/huma`, `integrations/gin`, `integrations/echo` | the separate modules of huma, gin and echo                                                                                                                                               |
-| `translator`                                                                         | translator, in-memory storage, built-in locales, `Accept-Language` middleware                                                                                                            |
+| Package                                                                              | Contents                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valigo`                                                                             | `Validator`, `Configure`, `Configurator` with `Field`, `Slice`, `Map`, `When`, `Custom` and `Tags`, options, the catalog of core conversions `valigo.String`, `Number`, `Time` and `Comparable`                              |
+| `internal/zero`, `internal/helper`, `internal/tags`                                  | the allocation of the models of `Configure`, the helper of the errors with the translator and the locations, the rules of the tags                                                                                           |
+| `shared`                                                                             | the rules core `Field[T]`, slice configurator and `Elems[E]`, `As` and the conversions `Deref`, `Retype`, `RetypeSlice`, `SlicePtr`, `SliceRules`, `Error`, helpers                                                          |
+| `rules/str`, `rules/num`, `rules/timex`, `rules/eq`                                  | configurators of strings, numbers, times and comparable values built on `shared.Field[T]`, their conversions `str.Of`, `num.Of`, `num.Ptr`, `timex.Of`, `eq.Of`... and slice conversions; the root catalog delegates to them |
+| `problem`                                                                            | the problem details of RFC 9457                                                                                                                                                                                              |
+| `github.com/insei/valigo/rules/uuid`                                                 | the separate module with the rules of `github.com/google/uuid`, the core doesn't depend on a uuid package                                                                                                                    |
+| `github.com/insei/valigo/integrations/huma`, `integrations/gin`, `integrations/echo` | the separate modules of huma, gin and echo                                                                                                                                                                                   |
+| `translator`                                                                         | translator, in-memory storage, built-in locales, `Accept-Language` middleware                                                                                                                                                |
 
 ## Contributing
 

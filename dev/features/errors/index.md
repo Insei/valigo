@@ -63,9 +63,6 @@ import (
     "time"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
-    "github.com/insei/valigo/rules/timex"
 )
 
 type Event struct {
@@ -78,9 +75,9 @@ type Event struct {
 func main() {
     v := valigo.New(valigo.WithErrorFields(valigo.StructuredErrorFields))
     valigo.Configure[Event](v, func(b valigo.Configurator[Event], e *Event) {
-        b.Field(&e.Title).As(str.Of).MaxLen(5)
-        b.Field(&e.Seats).As(num.Of).AnyOfInterval(1, 100)
-        b.Field(&e.EndsAt).As(timex.Of).AfterField(&e.StartsAt)
+        b.Field(&e.Title).As(valigo.String).MaxLen(5)
+        b.Field(&e.Seats).As(valigo.Number).AnyOfInterval(1, 100)
+        b.Field(&e.EndsAt).As(valigo.Time).AfterField(&e.StartsAt)
     })
 
     start := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
@@ -167,8 +164,8 @@ func main() {
         return field.GetTagPath("json", false)
     }))
     valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
-        b.Field(&s.Email).As(str.Of).Email()
-        b.Field(&s.Address.City).As(str.Of).Required()
+        b.Field(&s.Email).As(valigo.String).Email()
+        b.Field(&s.Address.City).As(valigo.String).Required()
         b.Slice(&s.Tags).As(str.Slice).Email()
     })
 

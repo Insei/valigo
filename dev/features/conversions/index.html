@@ -1788,12 +1788,12 @@
 <li><code>b.Slice(&amp;m.X)</code> returns <code>*shared.SliceFieldConfigurator[E]</code> of a <code>[]E</code> field, with the rules of the slice itself: <code>Required</code>, <code>MinLen</code>, <code>MaxLen</code>, <code>Custom</code>, <code>When</code> and <code>Each</code>;</li>
 <li><code>b.Map(&amp;m.X)</code> returns <code>*shared.MapFieldConfigurator[K, V]</code> of a <code>map[K]V</code> field, with the rules of the map itself, <code>EachKey</code> and <code>EachValue</code>, see <a href="../maps/">Maps</a>.</li>
 </ul>
-<p><code>As</code> converts a base configurator to the configurator of its type. A conversion is a function with a type constraint, so a conversion that doesn't fit the field doesn't compile:</p>
-<div class="language-go highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Name</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">str</span><span class="p">.</span><span class="nx">Of</span><span class="p">).</span><span class="nx">Required</span><span class="p">()</span><span class="w">       </span><span class="c1">// string</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Discount</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">num</span><span class="p">.</span><span class="nx">Ptr</span><span class="p">).</span><span class="nx">Max</span><span class="p">(</span><span class="mi">50</span><span class="p">)</span><span class="w">     </span><span class="c1">// *int</span>
+<p><code>As</code> converts a base configurator to the configurator of its type. The root <code>valigo</code> package catalogs the core conversions, so an IDE can suggest them after <code>valigo.</code>. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.</p>
+<div class="language-go highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Name</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">String</span><span class="p">).</span><span class="nx">Required</span><span class="p">()</span><span class="w">     </span><span class="c1">// string</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Discount</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">NumberPtr</span><span class="p">).</span><span class="nx">Max</span><span class="p">(</span><span class="mi">50</span><span class="p">)</span><span class="w"> </span><span class="c1">// *int</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Slice</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Tags</span><span class="p">).</span><span class="nx">MaxLen</span><span class="p">(</span><span class="mi">5</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">str</span><span class="p">.</span><span class="nx">Slice</span><span class="p">).</span><span class="nx">Email</span><span class="p">()</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Age</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">str</span><span class="p">.</span><span class="nx">Of</span><span class="p">)</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Age</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">String</span><span class="p">)</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1">// int does not satisfy ~string | *string (int missing in ~string | *string)</span>
 </span></code></pre></div>
 <h2 id="built-in-conversions">Built-in conversions<a class="headerlink" href="#built-in-conversions" title="Permanent link">&para;</a></h2>
@@ -1807,12 +1807,12 @@
 </thead>
 <tbody>
 <tr>
-<td><code>str.Of</code></td>
+<td><code>valigo.String</code></td>
 <td><code>string</code>, <code>*string</code>, named strings</td>
 <td><a href="../strings/">strings</a></td>
 </tr>
 <tr>
-<td><code>num.Of</code></td>
+<td><code>valigo.Number</code></td>
 <td>numbers and named numbers</td>
 <td><a href="../numbers/">numbers</a></td>
 </tr>
@@ -1822,17 +1822,17 @@
 <td><a href="../slices/">slices</a> with the number rules of elements</td>
 </tr>
 <tr>
-<td><code>num.Ptr</code></td>
+<td><code>valigo.NumberPtr</code></td>
 <td>pointers to numbers</td>
 <td><a href="../numbers/">numbers</a>, <code>Required</code> checks only that the pointer isn't nil</td>
 </tr>
 <tr>
-<td><code>timex.Of</code></td>
+<td><code>valigo.Time</code></td>
 <td><code>time.Time</code>, <code>*time.Time</code></td>
 <td><a href="../time/">time</a></td>
 </tr>
 <tr>
-<td><code>eq.Of</code>, <code>eq.Ptr</code></td>
+<td><code>valigo.Comparable</code>, <code>valigo.ComparablePtr</code></td>
 <td>any <code>comparable</code> type and pointers to it: enums, <code>bool</code></td>
 <td><a href="../values/">comparable values</a></td>
 </tr>
@@ -1868,7 +1868,8 @@
 </tr>
 </tbody>
 </table>
-<p>The elements of a slice are converted in <code>Each</code>: <code>b.Slice(&amp;m.Sizes).Each(func(e *shared.Field[int]) { e.As(num.Of).Min(1) })</code>.</p>
+<p>The elements of a slice are converted in <code>Each</code>: <code>b.Slice(&amp;m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })</code>.</p>
+<p>The rule packages continue to expose their underlying conversions, such as <code>str.Of</code>, <code>num.Of</code> and <code>timex.Of</code>. The root catalog delegates to them without adding runtime work.</p>
 <h2 id="the-base-rules">The base rules<a class="headerlink" href="#the-base-rules" title="Permanent link">&para;</a></h2>
 <p><code>shared.Field[T]</code> has the primitives all configurators are built of. They are enough for a one-off rule without a conversion:</p>
 <table>

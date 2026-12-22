@@ -4,9 +4,9 @@
 
 ```go
 b.Map(&s.Labels).Required().MaxLen(10).
-    EachKey(func(k *shared.Field[string]) { k.As(str.Of).Alphanumeric().MaxLen(32) }).
-    EachValue(func(v *shared.Field[string]) { v.As(str.Of).MaxLen(64) })
-b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(num.Of).AnyOfInterval(1, 65535) })
+    EachKey(func(k *shared.Field[string]) { k.As(valigo.String).Alphanumeric().MaxLen(32) }).
+    EachValue(func(v *shared.Field[string]) { v.As(valigo.String).MaxLen(64) })
+b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(valigo.Number).AnyOfInterval(1, 65535) })
 ```
 
 ## Rules
@@ -37,8 +37,6 @@ import (
     "fmt"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/num"
-    "github.com/insei/valigo/rules/str"
     "github.com/insei/valigo/shared"
 )
 
@@ -51,9 +49,9 @@ func main() {
     v := valigo.New()
     valigo.Configure[Service](v, func(b valigo.Configurator[Service], s *Service) {
         b.Map(&s.Labels).Required().MaxLen(10).
-            EachKey(func(k *shared.Field[string]) { k.As(str.Of).Alphanumeric() }).
-            EachValue(func(v *shared.Field[string]) { v.As(str.Of).MaxLen(5) })
-        b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(num.Of).AnyOfInterval(1, 65535) })
+            EachKey(func(k *shared.Field[string]) { k.As(valigo.String).Alphanumeric() }).
+            EachValue(func(v *shared.Field[string]) { v.As(valigo.String).MaxLen(5) })
+        b.Map(&s.Ports).EachValue(func(p *shared.Field[int]) { p.As(valigo.Number).AnyOfInterval(1, 65535) })
     })
 
     errs := v.Validate(context.Background(), &Service{

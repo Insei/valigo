@@ -1696,15 +1696,15 @@
 </tr>
 <tr>
 <td><code>b.String(&amp;u.Name)</code></td>
-<td><code>b.Field(&amp;u.Name).As(str.Of)</code></td>
+<td><code>b.Field(&amp;u.Name).As(valigo.String)</code></td>
 </tr>
 <tr>
 <td><code>b.Number(&amp;u.Age)</code></td>
-<td><code>b.Field(&amp;u.Age).As(num.Of)</code></td>
+<td><code>b.Field(&amp;u.Age).As(valigo.Number)</code></td>
 </tr>
 <tr>
 <td><code>b.Number(&amp;u.Score)</code> for <code>*int</code></td>
-<td><code>b.Field(&amp;u.Score).As(num.Ptr)</code></td>
+<td><code>b.Field(&amp;u.Score).As(valigo.NumberPtr)</code></td>
 </tr>
 <tr>
 <td><code>b.UUID(&amp;u.ID)</code></td>
@@ -1753,7 +1753,7 @@
 <li><code>Validate</code> returns <code>nil</code> for a valid object, it returned an empty slice. Check <code>len(errs) &gt; 0</code> or <code>errs != nil</code>, both work now.</li>
 <li>A struct value is validated by a copy, it was silently skipped.</li>
 <li>Nil pointers and the fields of nil nested structs are skipped by rules, they panicked; <code>Required</code> fails on them.</li>
-<li><code>Required</code> of <code>num.Of</code> fails on zero, it did nothing. <code>Required</code> of <code>num.Ptr</code> fails on nil.</li>
+<li><code>Required</code> of <code>valigo.Number</code> fails on zero, it did nothing. <code>Required</code> of <code>valigo.NumberPtr</code> fails on nil.</li>
 <li><code>AnyOfInterval(begin, end)</code> includes both ends.</li>
 <li>The errors of slice elements have the index in the location: <code>Tags[1]</code>.</li>
 <li>A field <code>When</code> isn't called for an absent value, it got the zero value.</li>

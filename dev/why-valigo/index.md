@@ -9,10 +9,10 @@
 Rules are configured by pointers to the fields of the model, so the field and its type are known at compile time. `As` converts the field to the configurator of its type, and the conversion has a type constraint:
 
 ```go
-b.Field(&u.Name).As(str.Of).Required().MaxLen(64) // str.Of accepts string, *string and named strings
-b.Field(&u.ID).As(num.Of).Min(1)                  // Min takes an int64 for an int64 field
-b.Field(&u.ID).As(num.Of).Min("1")                // doesn't compile
-b.Field(&u.Age).As(str.Of)                        // doesn't compile: int does not satisfy ~string | *string
+b.Field(&u.Name).As(valigo.String).Required().MaxLen(64) // valigo.String accepts string, *string and named strings
+b.Field(&u.ID).As(valigo.Number).Min(1)                  // Min takes an int64 for an int64 field
+b.Field(&u.ID).As(valigo.Number).Min("1")                // doesn't compile
+b.Field(&u.Age).As(valigo.String)                        // doesn't compile: int does not satisfy ~string | *string
 ```
 
 A renamed field is renamed in the rules by the IDE, a removed field breaks the build instead of a silently skipped rule. Tag based validators keep the rules in strings, `validate:"required,max=64"`, and report a typo or a rule of a wrong type only at runtime.
@@ -30,9 +30,9 @@ The rules are built once by `Configure`. `Validate` reads the fields through pre
 A nil pointer field, a nil pointer to a slice and the fields of a nil nested struct are *absent*: every rule skips them, only `Required` fails. Optional fields need no special code:
 
 ```go
-b.Field(&u.Phone).As(str.Of).Regexp(phoneRe)    // nil Phone is valid, a set one must match
-b.Field(&u.Discount).As(num.Ptr).Max(50)         // nil Discount is valid
-b.Field(&u.Address.City).As(str.Of).Required()  // fails for a nil Address too
+b.Field(&u.Phone).As(valigo.String).Regexp(phoneRe)    // nil Phone is valid, a set one must match
+b.Field(&u.Discount).As(valigo.NumberPtr).Max(50)         // nil Discount is valid
+b.Field(&u.Address.City).As(valigo.String).Required()  // fails for a nil Address too
 ```
 
 ### Conditions and custom rules at every level
@@ -41,8 +41,8 @@ b.Field(&u.Address.City).As(str.Of).Required()  // fails for a nil Address too
 
 ```go
 smtp := b.When(func(_ context.Context, s *Sender) bool { return s.Type == "smtp" })
-smtp.Field(&s.Host).As(str.Of).Required()
-smtp.Field(&s.Port).As(num.Of).AnyOfInterval(1, 65535)
+smtp.Field(&s.Host).As(valigo.String).Required()
+smtp.Field(&s.Port).As(valigo.Number).AnyOfInterval(1, 65535)
 ```
 
 See [Conditions](https://insei.github.io/valigo/dev/features/conditions/index.md) and [Custom rules](https://insei.github.io/valigo/dev/features/custom/index.md).
@@ -64,7 +64,7 @@ How the libraries compare, by their documentation:
 
 ### Slices, maps and other fields
 
-The rules of a slice check the slice itself and, by `Each`, every element with the rules of its type; maps have `EachKey` and `EachValue`; a rule can compare a field with another one by its pointer — `b.Field(&o.EndsAt).As(timex.Of).AfterField(&o.StartsAt)` — with the type of the other field checked by the compiler. See [Slices](https://insei.github.io/valigo/dev/features/slices/index.md), [Maps](https://insei.github.io/valigo/dev/features/maps/index.md) and [Rules on other fields](https://insei.github.io/valigo/dev/features/fields/index.md).
+The rules of a slice check the slice itself and, by `Each`, every element with the rules of its type; maps have `EachKey` and `EachValue`; a rule can compare a field with another one by its pointer — `b.Field(&o.EndsAt).As(valigo.Time).AfterField(&o.StartsAt)` — with the type of the other field checked by the compiler. See [Slices](https://insei.github.io/valigo/dev/features/slices/index.md), [Maps](https://insei.github.io/valigo/dev/features/maps/index.md) and [Rules on other fields](https://insei.github.io/valigo/dev/features/fields/index.md).
 
 ### Ready for HTTP APIs
 

@@ -39,7 +39,6 @@ import (
     "github.com/danielgtaylor/huma/v2/adapters/humago"
     "github.com/insei/valigo"
     vhuma "github.com/insei/valigo/integrations/huma"
-    "github.com/insei/valigo/rules/num"
     "github.com/insei/valigo/rules/str"
 )
 
@@ -55,8 +54,8 @@ var validator = valigo.New(valigo.WithFieldLocationNamingFn(vhuma.Location))
 
 func init() {
     valigo.Configure[CreateUserInput](validator, func(b valigo.Configurator[CreateUserInput], i *CreateUserInput) {
-        b.Field(&i.Limit).As(num.Of).Max(100)
-        b.Field(&i.Body.Email).As(str.Of).Email()
+        b.Field(&i.Limit).As(valigo.Number).Max(100)
+        b.Field(&i.Body.Email).As(valigo.String).Email()
         b.Slice(&i.Body.Tags).As(str.Slice).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
     })
 }
@@ -149,8 +148,8 @@ type CreateUserInput struct {
 func main() {
     validator := valigo.New(valigo.WithFieldLocationNamingFn(vhuma.Location))
     valigo.Configure[CreateUserInput](validator, func(b valigo.Configurator[CreateUserInput], i *CreateUserInput) {
-        b.Field(&i.Body.Name).As(str.Of).MaxRunes(64)
-        b.Field(&i.Body.Email).As(str.Of).Required().Email()
+        b.Field(&i.Body.Name).As(valigo.String).MaxRunes(64)
+        b.Field(&i.Body.Email).As(valigo.String).Required().Email()
         b.Slice(&i.Body.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) { tag.Alphanumeric() })
     })
 

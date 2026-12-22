@@ -1,6 +1,6 @@
 # Time
 
-`timex.Of` converts a `time.Time` field or a `*time.Time` field to the time configurator, `timex.Slice` — a slice of them:
+`valigo.Time` converts a `time.Time` field or a `*time.Time` field to the time configurator, `timex.Slice` — a slice of them:
 
 ```go
 type Booking struct {
@@ -9,8 +9,8 @@ type Booking struct {
     Reminders []time.Time
 }
 
-b.Field(&bk.CheckIn).As(timex.Of).Required().InFuture()
-b.Field(&bk.CheckOut).As(timex.Of).After(start) // a nil CheckOut is skipped
+b.Field(&bk.CheckIn).As(valigo.Time).Required().InFuture()
+b.Field(&bk.CheckOut).As(valigo.Time).After(start) // a nil CheckOut is skipped
 b.Slice(&bk.Reminders).As(timex.Slice).MaxLen(3).Each(func(r *timex.BaseConfigurator) { r.InFuture() })
 ```
 
@@ -43,7 +43,6 @@ import (
     "time"
 
     "github.com/insei/valigo"
-    "github.com/insei/valigo/rules/timex"
 )
 
 type Report struct {
@@ -57,8 +56,8 @@ func main() {
 
     v := valigo.New()
     valigo.Configure[Report](v, func(b valigo.Configurator[Report], r *Report) {
-        b.Field(&r.From).As(timex.Of).Required().Between(start, end)
-        b.Field(&r.To).As(timex.Of).Before(end)
+        b.Field(&r.From).As(valigo.Time).Required().Between(start, end)
+        b.Field(&r.To).As(valigo.Time).Before(end)
     })
 
     late := end.AddDate(0, 1, 0)

@@ -1727,7 +1727,7 @@
 <p><code>Configure[T]</code> creates the <em>model</em>, a <code>*T</code> with all exported nested structs stored by pointer allocated (pointers to the types being allocated are left nil, so recursive types stop). The model gives every field a unique address, so a pointer <code>&amp;u.Address.City</code> identifies the field: <a href="https://github.com/Insei/fmap">fmap</a> finds the field descriptor by the address relative to the model.</p>
 <p>The descriptor knows the offset of the field and the chain of the nested pointer structs, so it reads the field of any object of the type: <code>Address.City</code> of a <code>*User</code> follows the <code>Address</code> pointer and returns a typed nil pointer when it is nil. That's how <a href="../features/absent/">absent values</a> appear.</p>
 <h2 id="typed-rules">Typed rules<a class="headerlink" href="#typed-rules" title="Permanent link">&para;</a></h2>
-<p>The configurator methods are generic: <code>Field[F any](p *F) *shared.Field[F]</code>, <code>Slice[E any](p *[]E)</code>. The type of the field becomes the type parameter of the base configurator. <code>As</code> is a generic method too, it takes a conversion with a type constraint, <code>str.Of[S ~string | *string](f *shared.Field[S])</code>: the compiler checks the constraint against the type of the field, and the conversion fixes the types of the rule arguments.</p>
+<p>The configurator methods are generic: <code>Field[F any](p *F) *shared.Field[F]</code>, <code>Slice[E any](p *[]E)</code>. The type of the field becomes the type parameter of the base configurator. <code>As</code> is a generic method too, it takes a conversion with a type constraint, <code>valigo.String[S ~string | *string](f *shared.Field[S])</code>: the compiler checks the constraint against the type of the field, and the conversion fixes the types of the rule arguments.</p>
 <p>Every typed configurator is a thin wrapper over one core type, <code>shared.Field[T]</code>. It has four primitives, all built-in rules are made of them:</p>
 <table>
 <thead>
@@ -1777,7 +1777,7 @@
 <tbody>
 <tr>
 <td><code>valigo</code></td>
-<td><code>Validator</code>, <code>Configure</code>, <code>Configurator</code> with <code>Field</code>, <code>Slice</code>, <code>Map</code>, <code>When</code>, <code>Custom</code> and <code>Tags</code>, options</td>
+<td><code>Validator</code>, <code>Configure</code>, <code>Configurator</code> with <code>Field</code>, <code>Slice</code>, <code>Map</code>, <code>When</code>, <code>Custom</code> and <code>Tags</code>, options, the catalog of core conversions <code>valigo.String</code>, <code>Number</code>, <code>Time</code> and <code>Comparable</code></td>
 </tr>
 <tr>
 <td><code>internal/zero</code>, <code>internal/helper</code>, <code>internal/tags</code></td>
@@ -1789,7 +1789,7 @@
 </tr>
 <tr>
 <td><code>rules/str</code>, <code>rules/num</code>, <code>rules/timex</code>, <code>rules/eq</code></td>
-<td>configurators of strings, numbers, times and comparable values built on <code>shared.Field[T]</code>, their conversions <code>str.Of</code>, <code>num.Of</code>, <code>num.Ptr</code>, <code>timex.Of</code>, <code>eq.Of</code>... and slice conversions</td>
+<td>configurators of strings, numbers, times and comparable values built on <code>shared.Field[T]</code>, their conversions <code>str.Of</code>, <code>num.Of</code>, <code>num.Ptr</code>, <code>timex.Of</code>, <code>eq.Of</code>... and slice conversions; the root catalog delegates to them</td>
 </tr>
 <tr>
 <td><code>problem</code></td>
