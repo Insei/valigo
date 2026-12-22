@@ -47,7 +47,7 @@ func (c Configurator[T]) add(fn shared.ValidationFn) {
 			return inner(ctx, h, obj, errs)
 		}
 	}
-	c.b.rules.add(fn)
+	c.b.rules.validators = append(c.b.rules.validators, fn)
 }
 
 // describe returns the registration of the constraints of the rules of T, nil under the struct level When:

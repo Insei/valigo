@@ -94,23 +94,6 @@ type validationPlan struct {
 	parallel   bool
 }
 
-func (p *validationPlan) add(fn shared.ValidationFn) {
-	p.validators = append(p.validators, fn)
-}
-
-func (p *validationPlan) build(errorMode ErrorMode) shared.ValidationFn {
-	pipeline := sequentialPipeline
-	switch {
-	case p.parallel && errorMode == StopAfterFirstFailure:
-		pipeline = parallelFirstFailurePipeline
-	case p.parallel:
-		pipeline = parallelPipeline
-	case errorMode == StopAfterFirstFailure:
-		pipeline = firstFailurePipeline
-	}
-	return pipeline(p.validators)
-}
-
 func sequentialPipeline(validators []shared.ValidationFn) shared.ValidationFn {
 	return func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
 		for _, validator := range validators {
@@ -318,5 +301,14 @@ func Configure[T any](v *Validator, fn func(builder Configurator[T], m *T)) {
 	plan := &validationPlan{}
 	b := &builder[T]{v: v, obj: model, fields: fields, rules: plan}
 	fn(Configurator[T]{b: b}, model)
-	v.validators[t] = plan.build(v.errorMode)
+	pipeline := sequentialPipeline
+	switch {
+	case plan.parallel && v.errorMode == StopAfterFirstFailure:
+		pipeline = parallelFirstFailurePipeline
+	case plan.parallel:
+		pipeline = parallelPipeline
+	case v.errorMode == StopAfterFirstFailure:
+		pipeline = firstFailurePipeline
+	}
+	v.validators[t] = pipeline(plan.validators)
 }
