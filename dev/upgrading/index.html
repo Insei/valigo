@@ -1672,6 +1672,8 @@
 
 <h1 id="upgrading-to-v030">Upgrading to v0.3.0<a class="headerlink" href="#upgrading-to-v030" title="Permanent link">&para;</a></h1>
 <p><code>Configurator.Parallel</code> is removed. Concurrent calls to <code>Validate</code> and <code>ValidateTyped</code> on the same configured validator remain supported. For sufficiently heavy independent work, use a struct or field <code>Custom</code> rule and manage its concurrency explicitly, for example with <code>errgroup</code>. Ordinary validation remains sequential and keeps configuration order.</p>
+<p>The root package now catalogs built-in conversions: <code>b.Field(&amp;m.Name).As(valigo.String)</code>, <code>valigo.Number</code>, <code>valigo.Time</code>, <code>valigo.Comparable</code> and <code>valigo.UUID</code>. An IDE can suggest the available conversions after <code>valigo.</code>.</p>
+<p>UUID rules are generic over named <code>[16]byte</code> types and are included in the core module without a dependency on a UUID package. Use <code>valigo.UUID</code> for values and <code>valigo.UUIDPtr</code> for pointers. At the low level, <code>uuid.Of</code> handles values and <code>uuid.Ptr</code> handles pointers. The specialized <code>uuid.Slice</code> conversion is removed: use the base <code>Slice</code> with <code>Each</code> and convert its elements with <code>valigo.UUID</code> or <code>valigo.UUIDPtr</code>.</p>
 <h1 id="upgrading-from-v00x">Upgrading from v0.0.x<a class="headerlink" href="#upgrading-from-v00x" title="Permanent link">&para;</a></h1>
 <p>Rules are still configured by pointers to the fields of the model, but the configurator is typed now and knows nothing about the types of the values: a field is converted to the configurator of its type by <code>As</code>. Go 1.27 is required.</p>
 <table>
@@ -1688,7 +1690,7 @@
 </tr>
 <tr>
 <td><code>github.com/insei/valigo/uuid</code> of the core module</td>
-<td>the separate module <code>github.com/insei/valigo/rules/uuid</code></td>
+<td><code>valigo.UUID</code>/<code>valigo.UUIDPtr</code>, or the core package <code>github.com/insei/valigo/rules/uuid</code></td>
 </tr>
 <tr>
 <td>—</td>
@@ -1708,7 +1710,7 @@
 </tr>
 <tr>
 <td><code>b.UUID(&amp;u.ID)</code></td>
-<td><code>b.Field(&amp;u.ID).As(vuuid.Of)</code> of the separate module <code>github.com/insei/valigo/rules/uuid</code></td>
+<td><code>b.Field(&amp;u.ID).As(valigo.UUID)</code>; for a pointer use <code>valigo.UUIDPtr</code></td>
 </tr>
 <tr>
 <td><code>b.StringSlice(&amp;u.Tags)</code></td>
@@ -1716,7 +1718,7 @@
 </tr>
 <tr>
 <td><code>b.UUIDSlice(&amp;u.IDs)</code></td>
-<td><code>b.Slice(&amp;u.IDs).As(vuuid.Slice)</code></td>
+<td><code>b.Slice(&amp;u.IDs)</code> with <code>Each</code>, converting every element by <code>valigo.UUID</code> or <code>valigo.UUIDPtr</code></td>
 </tr>
 <tr>
 <td><code>b.Slice(any)</code> with <code>Custom(func(ctx, h, value []*any) ...)</code></td>
@@ -1728,7 +1730,7 @@
 </tr>
 <tr>
 <td>field configurators are interfaces: <code>str.BaseConfigurator</code>, <code>num.BaseConfigurator</code></td>
-<td>pointers to concrete types: <code>*str.BaseConfigurator</code>, <code>*num.BaseConfigurator[N]</code>, <code>*vuuid.BaseConfigurator</code></td>
+<td>pointers to concrete types: <code>*str.BaseConfigurator</code>, <code>*num.BaseConfigurator[N]</code>, <code>*uuid.BaseConfigurator[T]</code></td>
 </tr>
 <tr>
 <td><code>Max(any)</code>, <code>Min(any)</code>, <code>AnyOf(...any)</code>, <code>AnyOfInterval(any, any)</code></td>

@@ -235,6 +235,10 @@ Every pull request gets a comment with the benchmarks of the core compared with 
 
 `Configurator.Parallel` is removed. Concurrent calls to `Validate` and `ValidateTyped` on the same configured validator remain supported. For sufficiently heavy independent work, use a struct or field `Custom` rule and manage its concurrency explicitly, for example with `errgroup`. Ordinary validation remains sequential and keeps configuration order.
 
+The root package now catalogs built-in conversions: `b.Field(&m.Name).As(valigo.String)`, `valigo.Number`, `valigo.Time`, `valigo.Comparable` and `valigo.UUID`. An IDE can suggest the available conversions after `valigo.`.
+
+UUID rules are generic over named `[16]byte` types and are included in the core module without a dependency on a UUID package. Use `valigo.UUID` for values and `valigo.UUIDPtr` for pointers. At the low level, `uuid.Of` handles values and `uuid.Ptr` handles pointers. The specialized `uuid.Slice` conversion is removed: use the base `Slice` with `Each` and convert its elements with `valigo.UUID` or `valigo.UUIDPtr`.
+
 # Upgrading from v0.0.x
 
 Rules are still configured by pointers to the fields of the model, but the configurator is typed now and knows nothing about the types of the values: a field is converted to the configurator of its type by `As`. Go 1.27 is required.
@@ -242,17 +246,17 @@ Rules are still configured by pointers to the fields of the model, but the confi
 | v0.0.x                                                                             | Now                                                                                                                            |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `github.com/insei/valigo/str`, `github.com/insei/valigo/num`                       | `github.com/insei/valigo/rules/str`, `github.com/insei/valigo/rules/num`, also `rules/eq` and `rules/timex`                    |
-| `github.com/insei/valigo/uuid` of the core module                                  | the separate module `github.com/insei/valigo/rules/uuid`                                                                       |
+| `github.com/insei/valigo/uuid` of the core module                                  | `valigo.UUID`/`valigo.UUIDPtr`, or the core package `github.com/insei/valigo/rules/uuid`                                       |
 | —                                                                                  | the integrations are the separate modules `github.com/insei/valigo/integrations/huma`, `integrations/gin`, `integrations/echo` |
 | `b.String(&u.Name)`                                                                | `b.Field(&u.Name).As(valigo.String)`                                                                                           |
 | `b.Number(&u.Age)`                                                                 | `b.Field(&u.Age).As(valigo.Number)`                                                                                            |
 | `b.Number(&u.Score)` for `*int`                                                    | `b.Field(&u.Score).As(valigo.NumberPtr)`                                                                                       |
-| `b.UUID(&u.ID)`                                                                    | `b.Field(&u.ID).As(vuuid.Of)` of the separate module `github.com/insei/valigo/rules/uuid`                                      |
+| `b.UUID(&u.ID)`                                                                    | `b.Field(&u.ID).As(valigo.UUID)`; for a pointer use `valigo.UUIDPtr`                                                           |
 | `b.StringSlice(&u.Tags)`                                                           | `b.Slice(&u.Tags).As(str.Slice)`, for `*[]string`: `b.Field(&u.Tags).As(shared.SlicePtr).As(str.Slice)`                        |
-| `b.UUIDSlice(&u.IDs)`                                                              | `b.Slice(&u.IDs).As(vuuid.Slice)`                                                                                              |
+| `b.UUIDSlice(&u.IDs)`                                                              | `b.Slice(&u.IDs)` with `Each`, converting every element by `valigo.UUID` or `valigo.UUIDPtr`                                   |
 | `b.Slice(any)` with `Custom(func(ctx, h, value []*any) ...)`                       | `b.Slice(&u.Items)` with `Custom(func(ctx, h, value shared.Elems[E]) ...)` and `Each`                                          |
 | `Configurator[T]` is an interface                                                  | a struct with generic methods, the signature of the `Configure` function is the same                                           |
-| field configurators are interfaces: `str.BaseConfigurator`, `num.BaseConfigurator` | pointers to concrete types: `*str.BaseConfigurator`, `*num.BaseConfigurator[N]`, `*vuuid.BaseConfigurator`                     |
+| field configurators are interfaces: `str.BaseConfigurator`, `num.BaseConfigurator` | pointers to concrete types: `*str.BaseConfigurator`, `*num.BaseConfigurator[N]`, `*uuid.BaseConfigurator[T]`                   |
 | `Max(any)`, `Min(any)`, `AnyOf(...any)`, `AnyOfInterval(any, any)`                 | the arguments have the type of the field, `Max(5)` works for `int64`                                                           |
 | `Custom(func(ctx, h, value any) ...)`, `When(func(ctx, value any) bool)` of fields | the value is typed: `string`, the number type, `uuid.UUID`                                                                     |
 | `StringSlice(...).MaxLen(n)`                                                       | the same: the number of elements; rules on elements are set by `Each`                                                          |
@@ -322,15 +326,15 @@ How the rules are configured and composed.
 
 The built-in rules of every type.
 
-| Page                                                                             | What's inside                                                                                                                                                                                     |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Strings](https://insei.github.io/valigo/dev/features/strings/index.md)          | `valigo.String`: lengths, `AnyOf`, substrings, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `Datetime`, ISO codes, `CreditCard`, `Trim` |
-| [Numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)          | `valigo.Number`, `valigo.NumberPtr`: `Required`, `Min`, `Max`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude`                                                                                  |
-| [Time](https://insei.github.io/valigo/dev/features/time/index.md)                | `valigo.Time`: `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture`                                                                                                                     |
-| [Comparable values](https://insei.github.io/valigo/dev/features/values/index.md) | `valigo.Comparable`, `valigo.ComparablePtr`, `eq.Slice`: enums, bools — `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `Unique`                                                                        |
-| [UUID](https://insei.github.io/valigo/dev/features/uuid/index.md)                | `uuid.Of` of the separate module: `Required`, `AnyOf`                                                                                                                                             |
-| [Slices](https://insei.github.io/valigo/dev/features/slices/index.md)            | `Slice` and the slice conversions: length rules, `Each` for the elements                                                                                                                          |
-| [Maps](https://insei.github.io/valigo/dev/features/maps/index.md)                | `Map`: length rules, `EachKey` and `EachValue` with conversions                                                                                                                                   |
+| Page                                                                                      | What's inside                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Strings](https://insei.github.io/valigo/dev/features/strings/index.md)                   | `valigo.String`: lengths, `AnyOf`, substrings, `Regexp`, `Email`, `URL`, `IP`, `CIDR`, `MAC`, `Hostname`, `UUID`, `E164`, `Base64`, `JSON`, `Semver`, `Datetime`, ISO codes, `CreditCard`, `Trim` |
+| [Numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)                   | `valigo.Number`, `valigo.NumberPtr`: `Required`, `Min`, `Max`, `AnyOf`, `AnyOfInterval`, `Latitude`, `Longitude`                                                                                  |
+| [Time](https://insei.github.io/valigo/dev/features/time/index.md)                         | `valigo.Time`: `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture`                                                                                                                     |
+| [Comparable values](https://insei.github.io/valigo/dev/features/values/index.md)          | `valigo.Comparable`, `valigo.ComparablePtr`, `eq.Slice`: enums, bools — `OneOf`, `NotOneOf`, `Equal`, `NotEqual`, `Unique`                                                                        |
+| [UUID and 128-bit identifiers](https://insei.github.io/valigo/dev/features/uuid/index.md) | `valigo.UUID`, `valigo.UUIDPtr`: `Required`, `AnyOf`, custom rules of named `[16]byte` types                                                                                                      |
+| [Slices](https://insei.github.io/valigo/dev/features/slices/index.md)                     | `Slice` and the slice conversions: length rules, `Each` for the elements                                                                                                                          |
+| [Maps](https://insei.github.io/valigo/dev/features/maps/index.md)                         | `Map`: length rules, `EachKey` and `EachValue` with conversions                                                                                                                                   |
 
 ## Errors
 
@@ -492,7 +496,7 @@ The configurator knows nothing about the types of the values. It has two methods
 - `b.Slice(&m.X)` returns `*shared.SliceFieldConfigurator[E]` of a `[]E` field, with the rules of the slice itself: `Required`, `MinLen`, `MaxLen`, `Custom`, `When` and `Each`;
 - `b.Map(&m.X)` returns `*shared.MapFieldConfigurator[K, V]` of a `map[K]V` field, with the rules of the map itself, `EachKey` and `EachValue`, see [Maps](https://insei.github.io/valigo/dev/features/maps/index.md).
 
-`As` converts a base configurator to the configurator of its type. The root `valigo` package catalogs the core conversions, so an IDE can suggest them after `valigo.`. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.
+`As` converts a base configurator to the configurator of its type. The root `valigo` package is the catalog of built-in conversions, so an IDE can suggest them after `valigo.`. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.
 
 ```go
 b.Field(&u.Name).As(valigo.String).Required()     // string
@@ -505,24 +509,23 @@ b.Field(&u.Age).As(valigo.String)
 
 ## Built-in conversions
 
-| Conversion                                  | Fields                                                  | Configurator                                                                                                                |
-| ------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `valigo.String`                             | `string`, `*string`, named strings                      | [strings](https://insei.github.io/valigo/dev/features/strings/index.md)                                                     |
-| `valigo.Number`                             | numbers and named numbers                               | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)                                                     |
-| `num.Slice`                                 | `Slice` of numbers                                      | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the number rules of elements                     |
-| `valigo.NumberPtr`                          | pointers to numbers                                     | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md), `Required` checks only that the pointer isn't nil  |
-| `valigo.Time`                               | `time.Time`, `*time.Time`                               | [time](https://insei.github.io/valigo/dev/features/time/index.md)                                                           |
-| `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable` type and pointers to it: enums, `bool` | [comparable values](https://insei.github.io/valigo/dev/features/values/index.md)                                            |
-| `vuuid.Of`                                  | `uuid.UUID`, `*uuid.UUID` of `github.com/google/uuid`   | [uuid](https://insei.github.io/valigo/dev/features/uuid/index.md), the separate module `github.com/insei/valigo/rules/uuid` |
-| `str.Slice`                                 | `Slice` of strings, `*string` or named strings          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the string rules of elements                     |
-| `timex.Slice`                               | `Slice` of `time.Time`, `*time.Time`                    | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the time rules of elements                       |
-| `eq.Slice`                                  | `Slice` of a `comparable` type                          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with `Unique` and the equality rules of elements      |
-| `vuuid.Slice`                               | `Slice` of `uuid.UUID`, `*uuid.UUID`                    | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the uuid rules of elements                       |
-| `shared.SlicePtr`                           | `Field` of `*[]E`                                       | the slice configurator, a nil pointer is absent                                                                             |
+| Conversion                                  | Fields                                                  | Configurator                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `valigo.String`                             | `string`, `*string`, named strings                      | [strings](https://insei.github.io/valigo/dev/features/strings/index.md)                                                    |
+| `valigo.Number`                             | numbers and named numbers                               | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md)                                                    |
+| `valigo.NumberPtr`                          | pointers to numbers                                     | [numbers](https://insei.github.io/valigo/dev/features/numbers/index.md), `Required` checks only that the pointer isn't nil |
+| `valigo.Time`                               | `time.Time`, `*time.Time`                               | [time](https://insei.github.io/valigo/dev/features/time/index.md)                                                          |
+| `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable` type and pointers to it: enums, `bool` | [comparable values](https://insei.github.io/valigo/dev/features/values/index.md)                                           |
+| `valigo.UUID`, `valigo.UUIDPtr`             | named types based on `[16]byte` and pointers to them    | [UUID and 128-bit identifiers](https://insei.github.io/valigo/dev/features/uuid/index.md)                                  |
+| `str.Slice`                                 | `Slice` of strings, `*string` or named strings          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the string rules of elements                    |
+| `num.Slice`                                 | `Slice` of numbers                                      | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the number rules of elements                    |
+| `timex.Slice`                               | `Slice` of `time.Time`, `*time.Time`                    | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with the time rules of elements                      |
+| `eq.Slice`                                  | `Slice` of a `comparable` type                          | [slices](https://insei.github.io/valigo/dev/features/slices/index.md) with `Unique` and the equality rules of elements     |
+| `shared.SlicePtr`                           | `Field` of `*[]E`                                       | the slice configurator, a nil pointer is absent                                                                            |
 
-The elements of a slice are converted in `Each`: `b.Slice(&m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })`.
+The elements of a slice are converted in `Each`: `b.Slice(&m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })`. UUID slices use this base mechanism with `valigo.UUID` or `valigo.UUIDPtr` on each element.
 
-The rule packages continue to expose their underlying conversions, such as `str.Of`, `num.Of` and `timex.Of`. The root catalog delegates to them without adding runtime work.
+The rule packages also expose their underlying conversions, such as `str.Of`, `num.Of` and `uuid.Of`. The root catalog delegates to them without adding runtime work.
 
 ## The base rules
 
@@ -614,7 +617,7 @@ Output:
 [Should be after 2026-01-01 (EndsAt: 2025-12-31 00:00:00 +0000 UTC)]
 ```
 
-The type constraint of `TimeOf` makes `b.Field(&e.Title).As(TimeOf)` a compile error for a `string` field. The rules of another uuid package are added the same way, see the source of [`github.com/insei/valigo/rules/uuid`](https://github.com/Insei/valigo/tree/main/rules/uuid).
+The type constraint of `TimeOf` makes `b.Field(&e.Title).As(TimeOf)` a compile error for a `string` field. Use the same pattern for configurators of your domain types.
 
 # Absent values
 
@@ -678,13 +681,13 @@ Output:
 
 What `Required` checks depends on the type:
 
-| Conversion                         | Fails on                                         |
-| ---------------------------------- | ------------------------------------------------ |
-| `valigo.String`                    | absent value, empty string                       |
-| `valigo.Number`                    | zero                                             |
-| `valigo.NumberPtr`                 | absent value; zero is a valid value of a pointer |
-| `uuid.Of`                          | absent value, `uuid.Nil`                         |
-| `Slice`, `str.Slice`, `uuid.Slice` | absent slice, empty slice                        |
+| Conversion                      | Fails on                                         |
+| ------------------------------- | ------------------------------------------------ |
+| `valigo.String`                 | absent value, empty string                       |
+| `valigo.Number`                 | zero                                             |
+| `valigo.NumberPtr`              | absent value; zero is a valid value of a pointer |
+| `valigo.UUID`, `valigo.UUIDPtr` | absent value, an identifier with all zero bytes  |
+| `Slice`, `str.Slice`            | absent slice, empty slice                        |
 
 Nil slices of value fields (`[]string(nil)`) are present and empty: length rules check them, `Each` has nothing to check.
 
@@ -755,7 +758,7 @@ b.Field(&u.Website).As(valigo.String).
     Regexp(urlRe)                                                            // only for a non-empty value
 ```
 
-The value is typed: `string` for `valigo.String`, the number type for `valigo.Number` and `valigo.NumberPtr`, `uuid.UUID` for `uuid.Of`, and `shared.Elems[E]` for slices, see [Slices](https://insei.github.io/valigo/dev/features/slices/#custom-and-when).
+The value is typed: `string` for `valigo.String`, the number type for `valigo.Number` and `valigo.NumberPtr`, the concrete identifier type for `valigo.UUID` and `valigo.UUIDPtr`, and `shared.Elems[E]` for slices, see [Slices](https://insei.github.io/valigo/dev/features/slices/#custom-and-when).
 
 For an [absent value](https://insei.github.io/valigo/dev/features/absent/index.md) the condition isn't called and the rules after it are skipped, including `Required`.
 
@@ -1612,42 +1615,42 @@ Should be true (Terms: false)
 Should contain unique values (Features: sso)
 ```
 
-# UUID
+# UUID and 128-bit identifiers
 
-The rules of [`github.com/google/uuid`](https://pkg.go.dev/github.com/google/uuid) are in the separate module `github.com/insei/valigo/rules/uuid`, so the core doesn't depend on a uuid package:
-
-```bash
-go get github.com/insei/valigo/rules/uuid@latest
-```
-
-`uuid.Of` converts a `uuid.UUID` field or a `*uuid.UUID` field to the uuid configurator, `uuid.Slice` — a slice of them. The module's package is also named `uuid`, import it with an alias next to `github.com/google/uuid`:
+`valigo.UUID` supports `uuid.UUID` from `github.com/google/uuid`, `github.com/gofrs/uuid`, `github.com/satori/go.uuid` and user-defined named types based on `[16]byte`. The rules are included in the core module and don't depend on any of those packages. Use `valigo.UUIDPtr` for a pointer to the identifier.
 
 ```go
 import (
     "github.com/google/uuid"
-    vuuid "github.com/insei/valigo/rules/uuid"
+    "github.com/insei/valigo"
+    "github.com/insei/valigo/shared"
 )
 
 type Comment struct {
     ID       uuid.UUID
     ParentID *uuid.UUID
+    Mentions []uuid.UUID
 }
 
-b.Field(&c.ID).As(vuuid.Of).Required()
+b.Field(&c.ID).As(valigo.UUID).Required()
 b.Field(&c.ParentID).Custom(notDeleted) // a nil ParentID is skipped
-b.Slice(&c.Mentions).As(vuuid.Slice).MaxLen(10).AnyOf(allowed...)
+b.Slice(&c.Mentions).MaxLen(10).Each(func(id *shared.Field[uuid.UUID]) {
+    id.As(valigo.UUID).AnyOf(allowed...)
+})
 ```
+
+The type constraint describes the representation, not the RFC version. `Required` and `AnyOf` work with UUID v1–v8 and other 128-bit identifiers. Rules specific to the type, for example a required UUID version, can be added with `Custom`.
 
 ## Rules
 
-| Rule               | Fails when                        | Message                                                                                                                                 |
-| ------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `Required()`       | the value is absent or `uuid.Nil` | Should be fulfilled                                                                                                                     |
-| `AnyOf(values...)` | the value isn't one of `values`   | Only %s values is allowed                                                                                                               |
-| `Custom(fn)`       | `fn` returns errors               | your messages, see [Custom rules](https://insei.github.io/valigo/dev/features/custom/index.md)                                          |
-| `When(fn)`         | —                                 | the next rules are applied only if `fn` returns true, see [Conditions](https://insei.github.io/valigo/dev/features/conditions/index.md) |
+| Rule               | Fails when                            | Message                                                                                                                                 |
+| ------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `Required()`       | the value is absent or all zero bytes | Should be fulfilled                                                                                                                     |
+| `AnyOf(values...)` | the value isn't one of `values`       | Only %s values is allowed                                                                                                               |
+| `Custom(fn)`       | `fn` returns errors                   | your messages, see [Custom rules](https://insei.github.io/valigo/dev/features/custom/index.md)                                          |
+| `When(fn)`         | —                                     | the next rules are applied only if `fn` returns true, see [Conditions](https://insei.github.io/valigo/dev/features/conditions/index.md) |
 
-Another uuid package gets its rules by a conversion of the same kind, see [Types and conversions](https://insei.github.io/valigo/dev/features/conversions/#your-types).
+For slices, the base `Slice` configurator provides `Required`, `MinLen`, `MaxLen`, `Custom`, `When` and `Each`. Convert each element with `valigo.UUID` or `valigo.UUIDPtr` when it needs the rules above.
 
 ## Example
 
@@ -1660,7 +1663,6 @@ import (
 
     "github.com/google/uuid"
     "github.com/insei/valigo"
-    vuuid "github.com/insei/valigo/rules/uuid"
     "github.com/insei/valigo/shared"
 )
 
@@ -1672,7 +1674,7 @@ type Comment struct {
 func main() {
     v := valigo.New()
     valigo.Configure[Comment](v, func(b valigo.Configurator[Comment], c *Comment) {
-        b.Field(&c.ID).As(vuuid.Of).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, id uuid.UUID) []shared.Error {
+        b.Field(&c.ID).As(valigo.UUID).Required().Custom(func(ctx context.Context, h *shared.FieldCustomHelper, id uuid.UUID) []shared.Error {
             if id.Version() != 7 {
                 return []shared.Error{h.ErrorT(ctx, id, "Should be UUID v7")}
             }
@@ -1702,7 +1704,8 @@ Output:
 | `.As(str.Slice)`                    | `string`, `*string`, named strings | `Each` with the [string configurator](https://insei.github.io/valigo/dev/features/strings/index.md), `Trim`, `Regexp`, `Email`                                                                          |
 | `.As(num.Slice)`                    | numbers and named numbers          | `Each` with the [number configurator](https://insei.github.io/valigo/dev/features/numbers/index.md)                                                                                                     |
 | `.As(timex.Slice)`, `.As(eq.Slice)` | times, comparable values           | `Each` with the [time](https://insei.github.io/valigo/dev/features/time/index.md) and the [equality](https://insei.github.io/valigo/dev/features/values/index.md) configurators, `Unique` of `eq.Slice` |
-| `.As(vuuid.Slice)`                  | `uuid.UUID`, `*uuid.UUID`          | `Each` with the [uuid configurator](https://insei.github.io/valigo/dev/features/uuid/index.md), `AnyOf`                                                                                                 |
+
+UUID and other 128-bit identifiers use the base `Each`: convert an element with `valigo.UUID` or `valigo.UUIDPtr` to apply their [rules](https://insei.github.io/valigo/dev/features/uuid/index.md).
 
 A pointer to a slice, `*[]E`, is converted from its field: `b.Field(&m.Tags).As(shared.SlicePtr).As(str.Slice)`, a nil pointer is [absent](https://insei.github.io/valigo/dev/features/absent/index.md).
 
@@ -1717,7 +1720,7 @@ The rules of the configurator check **the slice itself**, the rules inside `Each
 | `MaxLen(n)`  | the slice has more than `n` elements | Cannot contain more than %d elements      |
 | `Each(fn)`   | —                                    | `fn` configures the rules of the elements |
 
-`Trim`, `Regexp` and `Email` of `str.Slice` and `AnyOf` of `uuid.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
+`Trim`, `Regexp` and `Email` of `str.Slice` are shortcuts for the same rules in `Each`. Any element of `b.Slice` is converted in `Each` too: `e.As(valigo.NumberPtr).Max(100)` for `[]*int`.
 
 ```go
 package main
@@ -1729,7 +1732,6 @@ import (
     "github.com/google/uuid"
     "github.com/insei/valigo"
     "github.com/insei/valigo/rules/str"
-    vuuid "github.com/insei/valigo/rules/uuid"
     "github.com/insei/valigo/shared"
 )
 
@@ -1745,8 +1747,8 @@ func main() {
         b.Slice(&p.Tags).As(str.Slice).Required().MaxLen(3).Each(func(tag *str.BaseConfigurator) {
             tag.Trim().Required().MaxLen(10)
         })
-        b.Slice(&p.Editors).As(vuuid.Slice).Each(func(id *vuuid.BaseConfigurator) {
-            id.Required()
+        b.Slice(&p.Editors).Each(func(id *shared.Field[*uuid.UUID]) {
+            id.As(valigo.UUIDPtr).Required()
         })
         b.Slice(&p.Quantities).Each(func(q *shared.Field[int]) {
             q.Check(func(v int) bool { return v > 0 }, "Should be positive")
@@ -2924,12 +2926,12 @@ The rules append their errors to one pooled buffer of the validation, and `Valid
 
 | Package                                                                              | Contents                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valigo`                                                                             | `Validator`, `Configure`, `Configurator` with `Field`, `Slice`, `Map`, `When`, `Custom` and `Tags`, options, the catalog of core conversions `valigo.String`, `Number`, `Time` and `Comparable`                              |
+| `valigo`                                                                             | `Validator`, `Configure`, `Configurator` with `Field`, `Slice`, `Map`, `When`, `Custom` and `Tags`, options, the `valigo.String`/`Number`/`Time`/`Comparable`/`UUID` catalog of conversions                                  |
 | `internal/zero`, `internal/helper`, `internal/tags`                                  | the allocation of the models of `Configure`, the helper of the errors with the translator and the locations, the rules of the tags                                                                                           |
 | `shared`                                                                             | the rules core `Field[T]`, slice configurator and `Elems[E]`, `As` and the conversions `Deref`, `Retype`, `RetypeSlice`, `SlicePtr`, `SliceRules`, `Error`, helpers                                                          |
 | `rules/str`, `rules/num`, `rules/timex`, `rules/eq`                                  | configurators of strings, numbers, times and comparable values built on `shared.Field[T]`, their conversions `str.Of`, `num.Of`, `num.Ptr`, `timex.Of`, `eq.Of`... and slice conversions; the root catalog delegates to them |
 | `problem`                                                                            | the problem details of RFC 9457                                                                                                                                                                                              |
-| `github.com/insei/valigo/rules/uuid`                                                 | the separate module with the rules of `github.com/google/uuid`, the core doesn't depend on a uuid package                                                                                                                    |
+| `rules/uuid`                                                                         | generic rules of named `[16]byte` types, including the UUID types of google/uuid, gofrs/uuid and satori/go.uuid, without a dependency on those packages                                                                      |
 | `github.com/insei/valigo/integrations/huma`, `integrations/gin`, `integrations/echo` | the separate modules of huma, gin and echo                                                                                                                                                                                   |
 | `translator`                                                                         | translator, in-memory storage, built-in locales, `Accept-Language` middleware                                                                                                                                                |
 
@@ -2938,5 +2940,5 @@ The rules append their errors to one pooled buffer of the validation, and `Valid
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/), the changelog is generated from them by git-cliff.
 - `go test -race ./...` and the examples modules run in CI. Programs in the documentation and in the skill for AI agents are built and run by `scripts/check-examples.sh`.
 - Fuzz tests check the formats of strings against the parsers of the standard library and the patterns of their JSON Schema, the reading of the fields by the offsets against the fields themselves, and that any tag either configures the rules or panics with its error. `scripts/fuzz.sh` runs every target for `FUZZTIME`, 30s in CI; a failing input is saved in `testdata/fuzz` of the package and stays a regression test.
-- A release: `git-cliff --tag vX.Y.Z -o CHANGELOG.md` in a pull request, then the tag of the core pushed alone — GitHub doesn't run the workflows of the release and of the documentation for more than three tags in one push — then the tags of the modules, `rules/uuid/vX.Y.Z`, `integrations/huma/vX.Y.Z`. A module that needs the new core requires it in its `go.mod` before its tag: the users ignore the `replace` of the module, `scripts/check-modules.sh` checks in CI that the modules require a released core.
+- A release: `git-cliff --tag vX.Y.Z -o CHANGELOG.md` in a pull request, then the tag of the core pushed alone — GitHub doesn't run the workflows of the release and of the documentation for more than three tags in one push — then the tags of the modules, `integrations/huma/vX.Y.Z`, `integrations/gin/vX.Y.Z` and the other integrations. A module that needs the new core requires it in its `go.mod` before its tag: the users ignore the `replace` of the module, `scripts/check-modules.sh` checks in CI that the modules require a released core.
 - A new rule of an existing type is a method of its configurator over `Check` or `Required`, with a locale key in `translator/locales/*/data.yaml`.

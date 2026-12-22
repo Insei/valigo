@@ -60,13 +60,13 @@ Output:
 
 What `Required` checks depends on the type:
 
-| Conversion                         | Fails on                                         |
-| ---------------------------------- | ------------------------------------------------ |
-| `valigo.String`                    | absent value, empty string                       |
-| `valigo.Number`                    | zero                                             |
-| `valigo.NumberPtr`                 | absent value; zero is a valid value of a pointer |
-| `uuid.Of`                          | absent value, `uuid.Nil`                         |
-| `Slice`, `str.Slice`, `uuid.Slice` | absent slice, empty slice                        |
+| Conversion                      | Fails on                                         |
+| ------------------------------- | ------------------------------------------------ |
+| `valigo.String`                 | absent value, empty string                       |
+| `valigo.Number`                 | zero                                             |
+| `valigo.NumberPtr`              | absent value; zero is a valid value of a pointer |
+| `valigo.UUID`, `valigo.UUIDPtr` | absent value, an identifier with all zero bytes  |
+| `Slice`, `str.Slice`            | absent slice, empty slice                        |
 
 Nil slices of value fields (`[]string(nil)`) are present and empty: length rules check them, `Each` has nothing to check.
 

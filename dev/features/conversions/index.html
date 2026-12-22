@@ -1788,7 +1788,7 @@
 <li><code>b.Slice(&amp;m.X)</code> returns <code>*shared.SliceFieldConfigurator[E]</code> of a <code>[]E</code> field, with the rules of the slice itself: <code>Required</code>, <code>MinLen</code>, <code>MaxLen</code>, <code>Custom</code>, <code>When</code> and <code>Each</code>;</li>
 <li><code>b.Map(&amp;m.X)</code> returns <code>*shared.MapFieldConfigurator[K, V]</code> of a <code>map[K]V</code> field, with the rules of the map itself, <code>EachKey</code> and <code>EachValue</code>, see <a href="../maps/">Maps</a>.</li>
 </ul>
-<p><code>As</code> converts a base configurator to the configurator of its type. The root <code>valigo</code> package catalogs the core conversions, so an IDE can suggest them after <code>valigo.</code>. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.</p>
+<p><code>As</code> converts a base configurator to the configurator of its type. The root <code>valigo</code> package is the catalog of built-in conversions, so an IDE can suggest them after <code>valigo.</code>. Every conversion is a generic function with a type constraint: a conversion that doesn't fit the field doesn't compile.</p>
 <div class="language-go highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Name</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">String</span><span class="p">).</span><span class="nx">Required</span><span class="p">()</span><span class="w">     </span><span class="c1">// string</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Field</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Discount</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">valigo</span><span class="p">.</span><span class="nx">NumberPtr</span><span class="p">).</span><span class="nx">Max</span><span class="p">(</span><span class="mi">50</span><span class="p">)</span><span class="w"> </span><span class="c1">// *int</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nx">b</span><span class="p">.</span><span class="nx">Slice</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">u</span><span class="p">.</span><span class="nx">Tags</span><span class="p">).</span><span class="nx">MaxLen</span><span class="p">(</span><span class="mi">5</span><span class="p">).</span><span class="nx">As</span><span class="p">(</span><span class="nx">str</span><span class="p">.</span><span class="nx">Slice</span><span class="p">).</span><span class="nx">Email</span><span class="p">()</span>
@@ -1817,11 +1817,6 @@
 <td><a href="../numbers/">numbers</a></td>
 </tr>
 <tr>
-<td><code>num.Slice</code></td>
-<td><code>Slice</code> of numbers</td>
-<td><a href="../slices/">slices</a> with the number rules of elements</td>
-</tr>
-<tr>
 <td><code>valigo.NumberPtr</code></td>
 <td>pointers to numbers</td>
 <td><a href="../numbers/">numbers</a>, <code>Required</code> checks only that the pointer isn't nil</td>
@@ -1837,14 +1832,19 @@
 <td><a href="../values/">comparable values</a></td>
 </tr>
 <tr>
-<td><code>vuuid.Of</code></td>
-<td><code>uuid.UUID</code>, <code>*uuid.UUID</code> of <code>github.com/google/uuid</code></td>
-<td><a href="../uuid/">uuid</a>, the separate module <code>github.com/insei/valigo/rules/uuid</code></td>
+<td><code>valigo.UUID</code>, <code>valigo.UUIDPtr</code></td>
+<td>named types based on <code>[16]byte</code> and pointers to them</td>
+<td><a href="../uuid/">UUID and 128-bit identifiers</a></td>
 </tr>
 <tr>
 <td><code>str.Slice</code></td>
 <td><code>Slice</code> of strings, <code>*string</code> or named strings</td>
 <td><a href="../slices/">slices</a> with the string rules of elements</td>
+</tr>
+<tr>
+<td><code>num.Slice</code></td>
+<td><code>Slice</code> of numbers</td>
+<td><a href="../slices/">slices</a> with the number rules of elements</td>
 </tr>
 <tr>
 <td><code>timex.Slice</code></td>
@@ -1857,19 +1857,14 @@
 <td><a href="../slices/">slices</a> with <code>Unique</code> and the equality rules of elements</td>
 </tr>
 <tr>
-<td><code>vuuid.Slice</code></td>
-<td><code>Slice</code> of <code>uuid.UUID</code>, <code>*uuid.UUID</code></td>
-<td><a href="../slices/">slices</a> with the uuid rules of elements</td>
-</tr>
-<tr>
 <td><code>shared.SlicePtr</code></td>
 <td><code>Field</code> of <code>*[]E</code></td>
 <td>the slice configurator, a nil pointer is absent</td>
 </tr>
 </tbody>
 </table>
-<p>The elements of a slice are converted in <code>Each</code>: <code>b.Slice(&amp;m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })</code>.</p>
-<p>The rule packages continue to expose their underlying conversions, such as <code>str.Of</code>, <code>num.Of</code> and <code>timex.Of</code>. The root catalog delegates to them without adding runtime work.</p>
+<p>The elements of a slice are converted in <code>Each</code>: <code>b.Slice(&amp;m.Sizes).Each(func(e *shared.Field[int]) { e.As(valigo.Number).Min(1) })</code>. UUID slices use this base mechanism with <code>valigo.UUID</code> or <code>valigo.UUIDPtr</code> on each element.</p>
+<p>The rule packages also expose their underlying conversions, such as <code>str.Of</code>, <code>num.Of</code> and <code>uuid.Of</code>. The root catalog delegates to them without adding runtime work.</p>
 <h2 id="the-base-rules">The base rules<a class="headerlink" href="#the-base-rules" title="Permanent link">&para;</a></h2>
 <p><code>shared.Field[T]</code> has the primitives all configurators are built of. They are enough for a one-off rule without a conversion:</p>
 <table>
@@ -1971,7 +1966,7 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>[Should be fulfilled (StartsAt: 0001-01-01 00:00:00 +0000 UTC) Should be after 2026-01-01 (StartsAt: 0001-01-01 00:00:00 +0000 UTC)]
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>[Should be after 2026-01-01 (EndsAt: 2025-12-31 00:00:00 +0000 UTC)]
 </span></code></pre></div>
-<p>The type constraint of <code>TimeOf</code> makes <code>b.Field(&amp;e.Title).As(TimeOf)</code> a compile error for a <code>string</code> field. The rules of another uuid package are added the same way, see the source of <a href="https://github.com/Insei/valigo/tree/main/rules/uuid"><code>github.com/insei/valigo/rules/uuid</code></a>.</p>
+<p>The type constraint of <code>TimeOf</code> makes <code>b.Field(&amp;e.Title).As(TimeOf)</code> a compile error for a <code>string</code> field. Use the same pattern for configurators of your domain types.</p>
 
 
 
