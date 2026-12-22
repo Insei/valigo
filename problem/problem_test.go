@@ -36,7 +36,7 @@ func newValidator(opts ...problem.Option) *valigo.Validator {
 	valigo.Configure[signUp](v, func(b valigo.Configurator[signUp], s *signUp) {
 		b.Field(&s.Email).As(str.Of).Required().Email()
 		b.Field(&s.Address.City).As(str.Of).MaxLen(3)
-		b.Slice(&s.Tags).As(str.Slice).Each(func(e *str.BaseConfigurator) { e.Alphanumeric() })
+		b.Slice(&s.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).Alphanumeric() })
 	})
 	return v
 }

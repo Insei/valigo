@@ -108,26 +108,30 @@ func TestConfiguratorRules(t *testing.T) {
 		{"slice each", func(c Configurator[model], m *model) {
 			c.Slice(&m.Ints).Each(func(e *shared.Field[int]) { e.Check(func(v int) bool { return v > 0 }, "positive") })
 		}, &model{Ints: []int{1, -2, 3, -4}}, 2},
-		{"string slice len", func(c Configurator[model], m *model) { c.Slice(&m.Tags).As(str.Slice).MaxLen(1) }, &model{Tags: []string{"a", "b"}}, 1},
+		{"string slice len", func(c Configurator[model], m *model) { c.Slice(&m.Tags).MaxLen(1) }, &model{Tags: []string{"a", "b"}}, 1},
 		{"string slice each", func(c Configurator[model], m *model) {
-			c.Slice(&m.Tags).As(str.Slice).Each(func(e *str.BaseConfigurator) { e.MaxLen(2) })
+			c.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).MaxLen(2) })
 		}, &model{Tags: []string{"ab", "abc", "abcd"}}, 2},
 		{"string slice regexp", func(c Configurator[model], m *model) {
-			c.Slice(&m.Tags).As(str.Slice).Required().Regexp(regexp.MustCompile(`^a`))
+			c.Slice(&m.Tags).Required().Each(func(e *shared.Field[string]) { e.As(str.Of).Regexp(regexp.MustCompile(`^a`)) })
 		}, &model{Tags: []string{"ab", "ba"}}, 1},
-		{"string slice email", func(c Configurator[model], m *model) { c.Slice(&m.Tags).As(str.Slice).Email() }, &model{Tags: []string{"a@b.cc", "ab"}}, 1},
+		{"string slice email", func(c Configurator[model], m *model) {
+			c.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).Email() })
+		}, &model{Tags: []string{"a@b.cc", "ab"}}, 1},
 		{"string slice of ptrs", func(c Configurator[model], m *model) {
-			c.Slice(&m.TagPtrs).As(str.Slice).Each(func(e *str.BaseConfigurator) { e.Required() })
+			c.Slice(&m.TagPtrs).Each(func(e *shared.Field[*string]) { e.As(str.Of).Required() })
 		}, &model{TagPtrs: []*string{ptr("a"), nil, ptr("")}}, 2},
 		{"ptr to string slice nil skipped", func(c Configurator[model], m *model) {
-			c.Field(&m.TagsPtr).As(shared.SlicePtr).As(str.Slice).MinLen(1).Email()
+			c.Field(&m.TagsPtr).As(shared.SlicePtr).MinLen(1).Each(func(e *shared.Field[string]) { e.As(str.Of).Email() })
 		}, &model{}, 0},
 		{"ptr to string slice nil required", func(c Configurator[model], m *model) {
-			c.Field(&m.TagsPtr).As(shared.SlicePtr).As(str.Slice).Required()
+			c.Field(&m.TagsPtr).As(shared.SlicePtr).Required()
 		}, &model{}, 1},
-		{"ptr to string slice checked", func(c Configurator[model], m *model) { c.Field(&m.TagsPtr).As(shared.SlicePtr).As(str.Slice).Email() }, &model{TagsPtr: &[]string{"a"}}, 1},
+		{"ptr to string slice checked", func(c Configurator[model], m *model) {
+			c.Field(&m.TagsPtr).As(shared.SlicePtr).Each(func(e *shared.Field[string]) { e.As(str.Of).Email() })
+		}, &model{TagsPtr: &[]string{"a"}}, 1},
 		{"string slice when", func(c Configurator[model], m *model) {
-			c.Slice(&m.Tags).As(str.Slice).When(func(_ context.Context, v shared.Elems[string]) bool { return v.Len() > 1 }).MaxLen(1)
+			c.Slice(&m.Tags).When(func(_ context.Context, v shared.Elems[string]) bool { return v.Len() > 1 }).MaxLen(1)
 		}, &model{Tags: []string{"a", "b"}}, 1},
 
 		{"field when false", func(c Configurator[model], m *model) {
@@ -196,7 +200,7 @@ func TestErrorContent(t *testing.T) {
 
 func TestElementErrorLocation(t *testing.T) {
 	errs := validateModel(t, func(c Configurator[model], m *model) {
-		c.Slice(&m.Tags).As(str.Slice).MaxLen(2).Email()
+		c.Slice(&m.Tags).MaxLen(2).Each(func(e *shared.Field[string]) { e.As(str.Of).Email() })
 	}, &model{Tags: []string{"a@b.cc", "x", "y"}})
 	require.Len(t, errs, 3)
 	assert.Equal(t, "Tags", errs[0].Location)
@@ -257,8 +261,8 @@ func TestTrim(t *testing.T) {
 	errs := validateModel(t, func(c Configurator[model], m *model) {
 		c.Field(&m.Name).As(str.Of).Trim().MaxLen(1)
 		c.Field(&m.NamePtr).As(str.Of).Trim().MaxLen(1)
-		c.Slice(&m.Tags).As(str.Slice).Trim().Each(func(e *str.BaseConfigurator) { e.MaxLen(1) })
-		c.Slice(&m.TagPtrs).As(str.Slice).Trim()
+		c.Slice(&m.Tags).Each(func(e *shared.Field[string]) { e.As(str.Of).Trim().MaxLen(1) })
+		c.Slice(&m.TagPtrs).Each(func(e *shared.Field[*string]) { e.As(str.Of).Trim() })
 	}, obj)
 	assert.Empty(t, errs)
 	assert.Equal(t, "a", obj.Name)
@@ -364,7 +368,7 @@ func TestZeroAllocationsOnValid(t *testing.T) {
 		c.Field(&m.Addr.City).As(str.Of).Required()
 		c.Field(&m.Age).As(num.Of).Min(0).Max(100).AnyOfInterval(0, 100)
 		c.Field(&m.AgePtr).As(num.Ptr).Required().Max(10)
-		c.Slice(&m.Tags).As(str.Slice).Required().MaxLen(5).Each(func(e *str.BaseConfigurator) { e.Trim().MaxLen(3) })
+		c.Slice(&m.Tags).Required().MaxLen(5).Each(func(e *shared.Field[string]) { e.As(str.Of).Trim().MaxLen(3) })
 		c.When(func(_ context.Context, m *model) bool { return m.Age > 0 }).Field(&m.ID).As(num.Of).Min(1)
 		c.Custom(func(ctx context.Context, h shared.StructCustomHelper, obj *model) []shared.Error {
 			if obj.Age < 0 {

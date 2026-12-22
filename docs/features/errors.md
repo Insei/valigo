@@ -146,7 +146,7 @@ import (
 
 	"github.com/insei/fmap/v3"
 	"github.com/insei/valigo"
-	"github.com/insei/valigo/rules/str"
+	"github.com/insei/valigo/shared"
 )
 
 type Address struct {
@@ -166,7 +166,7 @@ func main() {
 	valigo.Configure[SignUp](v, func(b valigo.Configurator[SignUp], s *SignUp) {
 		b.Field(&s.Email).As(valigo.String).Email()
 		b.Field(&s.Address.City).As(valigo.String).Required()
-		b.Slice(&s.Tags).As(str.Slice).Email()
+		b.Slice(&s.Tags).Each(func(tag *shared.Field[string]) { tag.As(valigo.String).Email() })
 	})
 
 	for _, err := range v.ValidateTyped(context.Background(), &SignUp{Email: "a", Tags: []string{"b"}}) {

@@ -65,8 +65,8 @@ valigo.Configure[User](v, func(b valigo.Configurator[User], u *User) {
 	b.Field(&u.Email).As(valigo.String).Required().Email()
 	b.Field(&u.Age).As(valigo.Number).AnyOfInterval(18, 120)
 	b.Field(&u.Phone).As(valigo.String).E164() // a nil phone is skipped
-	b.Slice(&u.Tags).As(str.Slice).MaxLen(5).Each(func(tag *str.BaseConfigurator) {
-		tag.Trim().Required().MaxLen(16)
+	b.Slice(&u.Tags).MaxLen(5).Each(func(tag *shared.Field[string]) {
+		tag.As(valigo.String).Trim().Required().MaxLen(16)
 	})
 	b.Field(&u.EndsAt).As(valigo.Time).AfterField(&u.StartsAt) // a rule on another field
 	b.Custom(func(ctx context.Context, h shared.StructCustomHelper, u *User) []shared.Error {
@@ -94,7 +94,8 @@ The configurator has `Field`, `Slice` and `Map` for the fields. The root `valigo
 | `valigo.Time` | `time.Time`, `*time.Time` | `Required`, `Before`, `After`, `Between`, `InPast`, `InFuture` |
 | `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable`: enums, bools | `Required`, `OneOf`, `NotOneOf`, `Equal`, `NotEqual` |
 | `valigo.UUID`, `valigo.UUIDPtr` | named types based on `[16]byte` and pointers to them, including the main UUID packages | `Required`, `AnyOf` |
-| `str.Slice`, `num.Slice`, `timex.Slice`, `eq.Slice` | slices, also of pointers | `Required`, `MinLen`, `MaxLen`, `Each` for the elements, `Unique`; UUID elements use base `Each` with `valigo.UUID` or `valigo.UUIDPtr` |
+| `b.Slice(&m.X)` | slices, also of pointers | `Required`, `MinLen`, `MaxLen`, `Each`; convert elements with `valigo.String`, `Number`, `Time`, `UUID` or their pointer variants |
+| `eq.Slice` | slices of comparable values | the slice rules, `Each`, `OneOf` for every element and `Unique` |
 | `b.Map(&m.X)` | maps | `Required`, `MinLen`, `MaxLen`, `EachKey`, `EachValue` |
 
 - **Rules on other fields** by their pointers: `AfterField`, `MinField`, `MaxField`, `EqualField`.

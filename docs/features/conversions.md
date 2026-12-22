@@ -11,7 +11,7 @@ The configurator knows nothing about the types of the values. It has two methods
 ```go
 b.Field(&u.Name).As(valigo.String).Required()     // string
 b.Field(&u.Discount).As(valigo.NumberPtr).Max(50) // *int
-b.Slice(&u.Tags).MaxLen(5).As(str.Slice).Email()
+b.Slice(&u.Tags).MaxLen(5).Each(func(tag *shared.Field[string]) { tag.As(valigo.String).Email() })
 
 b.Field(&u.Age).As(valigo.String)
 // int does not satisfy ~string | *string (int missing in ~string | *string)
@@ -27,9 +27,6 @@ b.Field(&u.Age).As(valigo.String)
 | `valigo.Time` | `time.Time`, `*time.Time` | [time](time.md) |
 | `valigo.Comparable`, `valigo.ComparablePtr` | any `comparable` type and pointers to it: enums, `bool` | [comparable values](values.md) |
 | `valigo.UUID`, `valigo.UUIDPtr` | named types based on `[16]byte` and pointers to them | [UUID and 128-bit identifiers](uuid.md) |
-| `str.Slice` | `Slice` of strings, `*string` or named strings | [slices](slices.md) with the string rules of elements |
-| `num.Slice` | `Slice` of numbers | [slices](slices.md) with the number rules of elements |
-| `timex.Slice` | `Slice` of `time.Time`, `*time.Time` | [slices](slices.md) with the time rules of elements |
 | `eq.Slice` | `Slice` of a `comparable` type | [slices](slices.md) with `Unique` and the equality rules of elements |
 | `shared.SlicePtr` | `Field` of `*[]E` | the slice configurator, a nil pointer is absent |
 
@@ -60,7 +57,7 @@ A conversion of your type is a function that takes the base configurator and ret
 - `shared.Deref` converts the rules of `*T` to the rules of `T`, a nil pointer is absent;
 - `shared.Retype` converts the rules of `T` to the rules of `U` with the same memory layout, e.g. of a named type;
 - `shared.RetypeSlice` does the same for a slice configurator, also for the elements stored by pointer;
-- `shared.SliceRules` gives `Required`, `MinLen`, `MaxLen`, `Custom` and `When` of the slice to your slice configurator, see the source of `str.Slice`;
+- `shared.SliceRules` gives `Required`, `MinLen`, `MaxLen`, `Custom` and `When` of the slice to your slice configurator, see the source of `eq.Slice`;
 - `CheckMsg` and `RequiredMsg` take a message of `shared.M` with a stable [code](errors.md#codes-for-clients) and named parameters: `c.f.CheckMsg(ok, shared.M("time.after", key, shared.P("time", t)))`.
 
 A configurator of `time.Time` (the built-in one is [`timex`](time.md), this one shows how it's made):
