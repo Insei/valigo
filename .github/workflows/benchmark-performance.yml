@@ -1,4 +1,4 @@
-name: Proxmox benchmarks
+name: Performance benchmarks
 
 on:
   workflow_dispatch:
@@ -13,13 +13,13 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: proxmox-benchmarks
+  group: performance-benchmarks
   cancel-in-progress: false
 
 jobs:
   benchmark:
-    name: Measure every version on the fixed runner
-    runs-on: valigo-proxmox-bench
+    name: Measure every version on the performance benchmark runner
+    runs-on: valigo-performance-bench
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -32,7 +32,7 @@ jobs:
       - name: Upload benchmark results
         uses: actions/upload-artifact@v4
         with:
-          name: proxmox-benchmarks-${{ github.run_id }}
+          name: performance-benchmarks-${{ github.run_id }}
           path: |
             docs/benchmarks
             benchmarks/results
@@ -48,11 +48,11 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          branch="chore/proxmox-benchmark-results-${GITHUB_RUN_ID}"
+          branch="chore/performance-benchmark-results-${GITHUB_RUN_ID}"
           git switch -c "$branch"
           git add docs/benchmarks benchmarks/results
           git commit -m "chore: update benchmark results"
           git push origin "$branch"
           gh pr create --base main --head "$branch" \
             --title "chore: update benchmark results" \
-            --body "Automated full benchmark run on the fixed Proxmox runner. Workflow: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            --body "Automated full benchmark run on the dedicated performance benchmark runner. Workflow: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
