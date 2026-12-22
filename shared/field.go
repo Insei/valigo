@@ -16,6 +16,19 @@ type ValidationFn func(ctx context.Context, h Helper, obj any, errs []Error) []E
 // v is nil when the value is absent, i.e. a nil pointer field or a field of a nil nested struct.
 type checkFn[T any] func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error
 
+func newValueCheck[T any](plan errorPlan[T], ok func(v T) bool, required bool) checkFn[T] {
+	return func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
+		if v == nil {
+			if !required {
+				return errs
+			}
+		} else if ok(*v) {
+			return errs
+		}
+		return append(errs, plan.build(ctx, v))
+	}
+}
+
 // Fields resolves a pointer to a field of the model of the configured struct to the field, it panics for other pointers.
 type Fields func(fieldPtr any) fmap.Field
 
@@ -66,13 +79,7 @@ func (f *Field[T]) Check(ok func(v T) bool, localeKey string, args ...any) *Fiel
 
 // CheckMsg adds a rule that fails with msg when ok returns false. Absent values are skipped.
 func (f *Field[T]) CheckMsg(ok func(v T) bool, msg Msg) *Field[T] {
-	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-		if v == nil || ok(*v) {
-			return errs
-		}
-		return append(errs, plan.build(ctx, v))
-	})
+	f.add(newValueCheck(newErrorPlan[T](f.h, f.field, msg), ok, false))
 	return f
 }
 
@@ -84,13 +91,7 @@ func (f *Field[T]) Required(ok func(v T) bool, localeKey string) *Field[T] {
 
 // RequiredMsg adds a rule that fails with msg when the value is absent or ok returns false.
 func (f *Field[T]) RequiredMsg(ok func(v T) bool, msg Msg) *Field[T] {
-	plan := newErrorPlan[T](f.h, f.field, msg)
-	f.add(func(ctx context.Context, h Helper, obj any, v *T, errs []Error) []Error {
-		if v != nil && ok(*v) {
-			return errs
-		}
-		return append(errs, plan.build(ctx, v))
-	})
+	f.add(newValueCheck(newErrorPlan[T](f.h, f.field, msg), ok, true))
 	return f
 }
 
