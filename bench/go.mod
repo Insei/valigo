@@ -6,7 +6,7 @@ replace github.com/insei/valigo => ../
 
 require (
 	github.com/Oudwins/zog v0.24.0
-	github.com/go-ozzo/ozzo-validation/v4 v4.5.0
+	github.com/go-ozzo/ozzo-validation/v4 v4.7.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gookit/validate v1.6.0
 	github.com/insei/valigo v0.1.0
