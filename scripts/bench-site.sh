@@ -2,7 +2,8 @@
 # Build the interactive GoValidBench page and keep measurements of every version.
 # Usage: scripts/bench-site.sh [--latest] [--refresh]
 # --latest adds the latest release of every library before measuring missing versions.
-# --refresh remeasures every version, which is required for a fresh VM.
+# Without --refresh only new, missing or outdated versions are measured. VALIGO_VERSION always
+# remeasures its local replacement, even when the same version already has cached results.
 # GO_VERSION selects an exact Go release (default 1.27.0). GOVALIDBENCH_SOURCE and
 # GOVALIDBENCH_REF select the adapter sources while the valigo adapter is reviewed upstream.
 # VALIGO_VERSION additionally measures valigo from this checkout under that release version.
