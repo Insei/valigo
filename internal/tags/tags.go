@@ -231,16 +231,12 @@ func (t tagContext) exclude(r tagRule, cond func(obj any) bool) error {
 		return fmt.Errorf("%s=%s: %w", r.name, r.param, err)
 	}
 	field := t.field
-	deref := field.GetType().Kind() == reflect.Pointer
 	msg := shared.M("value.excluded", valueExcludedKey)
 	t.add(func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
 		if !cond(obj) || !present(obj) {
 			return errs
 		}
-		value := field.Get(obj)
-		if deref {
-			value = reflect.ValueOf(value).Elem().Interface()
-		}
+		value, _ := field.GetDereferenced(obj)
 		return append(errs, msg.Error(ctx, h, field, value))
 	})
 	return nil
