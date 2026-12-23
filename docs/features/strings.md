@@ -38,6 +38,7 @@ b.Slice(&u.Emails).MaxLen(3).Each(func(email *shared.Field[string]) { email.As(v
 | `Prefix(s)`, `Suffix(s)`, `Contains(s)` | the value doesn't start with, end with or contain `s` | Should start with %s, Should end with %s, Should contain %s |
 | `NotPrefix(s)`, `NotSuffix(s)`, `Excludes(s)` | the value starts with, ends with or contains `s` | Cannot start with %s, Cannot end with %s, Cannot contain %s |
 | `ContainsAny(chars)`, `ExcludesAny(chars)` | the value has none / one of the characters of `chars` | Should contain any of the characters %s, Cannot contain the characters %s |
+| `ContainsRune(r)`, `ExcludesRune(r)` | the value doesn't contain / contains the rune `r` | Should contain the character %s, Cannot contain the character %s |
 | `Regexp(re, opts...)` | the value doesn't match `re` | Doesn't match required regexp pattern |
 | `Email()` | the value isn't an email address | Should be email address |
 | `URL()` | the value isn't an absolute URL with a scheme and a host | Should be URL |
@@ -46,6 +47,12 @@ b.Slice(&u.Emails).MaxLen(3).Each(func(email *shared.Field[string]) { email.As(v
 | `UUID()` | the value isn't a UUID in the canonical form, any case | Should be UUID |
 | `Alphanumeric()` | the value is empty or has characters other than ASCII letters and digits | Should contain only letters and digits |
 | `Alpha()` | the value is empty or has characters other than ASCII letters | Should contain only letters |
+| `AlphaUnicode()` | the value is empty or has characters other than Unicode letters | Should contain only Unicode letters |
+| `AlphanumUnicode()` | the value is empty or has characters other than Unicode letters and numbers | Should contain only Unicode letters and numbers |
+| `AlphaSpace()` | the value is empty or has characters other than ASCII letters and spaces | Should contain only ASCII letters and spaces |
+| `AlphanumSpace()` | the value is empty or has characters other than ASCII letters, digits and spaces | Should contain only ASCII letters, digits and spaces |
+| `Multibyte()` | the non-empty value has only ASCII characters; an empty value is valid | Should contain a multibyte character |
+| `PrintASCII()` | the value has characters outside the printable ASCII range from space to tilde; an empty value is valid | Should contain only printable ASCII characters |
 | `Digits()` | the value is empty or has characters other than ASCII digits, `0042` | Should contain only digits |
 | `Numeric()` | the value isn't a decimal number with an optional sign and fraction, `-12`, `+3.5` | Should be a number |
 | `Hexadecimal()` | the value isn't a hexadecimal number with an optional `0x`, `ff`, `0x1A` | Should be hexadecimal |

@@ -12,21 +12,28 @@ import (
 // The formats are checked against the parsers of the standard library and the regexps of their definitions,
 // the patterns are the patterns of JSON Schema of the rules, so the schema describes the same strings.
 var (
-	uuidPattern     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	hostnamePattern = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`)
-	e164Pattern     = regexp.MustCompile(`^\+[1-9][0-9]{1,14}$`)
-	hexColorPattern = regexp.MustCompile(`^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
-	alnumPattern    = regexp.MustCompile(`^[a-zA-Z0-9]+$`)
-	alphaPattern    = regexp.MustCompile(`^[a-zA-Z]+$`)
-	digitsPattern   = regexp.MustCompile(`^[0-9]+$`)
-	numericPattern  = regexp.MustCompile(`^[-+]?[0-9]+(\.[0-9]+)?$`)
-	hexPattern      = regexp.MustCompile(`^(0[xX])?[0-9a-fA-F]+$`)
+	uuidPattern            = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	hostnamePattern        = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`)
+	e164Pattern            = regexp.MustCompile(`^\+[1-9][0-9]{1,14}$`)
+	hexColorPattern        = regexp.MustCompile(`^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+	alnumPattern           = regexp.MustCompile(`^[a-zA-Z0-9]+$`)
+	alphaPattern           = regexp.MustCompile(`^[a-zA-Z]+$`)
+	digitsPattern          = regexp.MustCompile(`^[0-9]+$`)
+	numericPattern         = regexp.MustCompile(`^[-+]?[0-9]+(\.[0-9]+)?$`)
+	hexPattern             = regexp.MustCompile(`^(0[xX])?[0-9a-fA-F]+$`)
+	alphaUnicodePattern    = regexp.MustCompile(`^[\p{L}]+$`)
+	alphanumUnicodePattern = regexp.MustCompile(`^[\p{L}\p{N}]+$`)
+	alphaSpacePattern      = regexp.MustCompile(`^[a-zA-Z ]+$`)
+	alphanumSpacePattern   = regexp.MustCompile(`^[a-zA-Z0-9 ]+$`)
+	multibytePattern       = regexp.MustCompile(`^$|[^\x00-\x7F]`)
+	printASCIIPattern      = regexp.MustCompile(`^[\x20-\x7E]*$`)
 )
 
 var fuzzSeeds = []string{
 	"", "a", "A1", "0x1f", "-1.5", "+3", "1.", "6ba7b810-9dad-11d1-80b4-00c04fd430c8", "example.com", "-a.com", "a..b",
 	"+14155550123", "+0123", "#fff", "#ffff1", "QUJD", "QUJ=", "QQ==", "QQ", "a-_b", "00:1a:2b:3c:4d:5e", "001a.2b3c.4d5e",
 	"00-1a-2b-3c-4d-5e-6f-70", "https://example.com/x?y=1", "http://[::1]:80", "79927398713", "4111 1111 1111 1111", "é",
+	"\xff", "Ⅻ", "abc 123", "ｶﾀｶﾅ",
 }
 
 func seed(f *testing.F) {
@@ -46,6 +53,9 @@ func FuzzPatterns(f *testing.F) {
 			{"uuid", isUUID, uuidPattern}, {"e164", isE164, e164Pattern}, {"hex color", isHexColor, hexColorPattern},
 			{"alphanumeric", isAlphanumeric, alnumPattern}, {"alpha", isAlpha, alphaPattern}, {"digits", isDigits, digitsPattern},
 			{"numeric", isNumeric, numericPattern}, {"hexadecimal", isHexadecimal, hexPattern},
+			{"alpha unicode", isAlphaUnicode, alphaUnicodePattern}, {"alphanum unicode", isAlphanumUnicode, alphanumUnicodePattern},
+			{"alpha space", isAlphaSpace, alphaSpacePattern}, {"alphanum space", isAlphanumSpace, alphanumSpacePattern},
+			{"multibyte", isMultibyte, multibytePattern}, {"print ascii", isPrintASCII, printASCIIPattern},
 		} {
 			if got, want := c.fn(s), c.pattern.MatchString(s); got != want {
 				t.Errorf("%s(%q) = %v, the pattern %v", c.name, s, got, want)

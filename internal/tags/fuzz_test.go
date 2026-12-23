@@ -41,7 +41,7 @@ func FuzzTags(f *testing.F) {
 	for _, tag := range []string{
 		"required", "omitempty,min=1,max=3", "dive,required", "email|url", "required_with=X", "required_if=X a",
 		"gt=1,lt=5", "eqfield=X", "nefield=X", "dive,keys,alpha,endkeys,min=1", "len=2", "unique", "oneof=a b",
-		"datetime=2006-01-02", "containsany=0x2C", "required_without_all=X N", "keys", "dive,dive", "|", "=", ",,",
+		"datetime=2006-01-02", "containsany=0x2C", "containsrune=☻", "excludesrune=☺", "alphaunicode", "required_without_all=X N", "keys", "dive,dive", "|", "=", ",,",
 	} {
 		f.Add(tag, "value", int64(3))
 	}

@@ -11,10 +11,10 @@ Upstream version: **v10.30.6**. The catalog contains 185 built-in validators, 3 
 | `-` | structural | supported | not yet |  |
 | `alpha` | validator | supported | matched |  |
 | `alphanum` | validator | supported | matched |  |
-| `alphanumspace` | validator | unsupported | — |  |
-| `alphanumunicode` | validator | unsupported | — |  |
-| `alphaspace` | validator | unsupported | — |  |
-| `alphaunicode` | validator | unsupported | — |  |
+| `alphanumspace` | validator | supported | matched |  |
+| `alphanumunicode` | validator | supported | matched |  |
+| `alphaspace` | validator | supported | matched |  |
+| `alphaunicode` | validator | supported | matched |  |
 | `ascii` | validator | supported | matched |  |
 | `base32` | validator | unsupported | — |  |
 | `base64` | validator | supported | matched |  |
@@ -33,7 +33,7 @@ Upstream version: **v10.30.6**. The catalog contains 185 built-in validators, 3 
 | `cmyk` | validator | unsupported | — |  |
 | `contains` | validator | supported | matched |  |
 | `containsany` | validator | supported | matched |  |
-| `containsrune` | validator | unsupported | — |  |
+| `containsrune` | validator | supported | matched |  |
 | `country_code` | alias | unsupported | — |  |
 | `credit_card` | validator | supported | matched |  |
 | `cron` | validator | unsupported | — |  |
@@ -66,7 +66,7 @@ Upstream version: **v10.30.6**. The catalog contains 185 built-in validators, 3 
 | `excluded_without_all` | validator | unsupported | — |  |
 | `excludes` | validator | supported | matched |  |
 | `excludesall` | validator | supported | matched |  |
-| `excludesrune` | validator | unsupported | — |  |
+| `excludesrune` | validator | supported | matched |  |
 | `fieldcontains` | validator | unsupported | — |  |
 | `fieldexcludes` | validator | unsupported | — |  |
 | `file` | validator | unsupported | — |  |
@@ -134,7 +134,7 @@ Upstream version: **v10.30.6**. The catalog contains 185 built-in validators, 3 
 | `min` | validator | supported | matched |  |
 | `mongodb` | validator | unsupported | — |  |
 | `mongodb_connection_string` | validator | unsupported | — |  |
-| `multibyte` | validator | unsupported | — |  |
+| `multibyte` | validator | supported | matched |  |
 | `ne` | validator | supported | matched |  |
 | `ne_ignore_case` | validator | unsupported | — |  |
 | `necsfield` | validator | unsupported | — |  |
@@ -153,7 +153,7 @@ Upstream version: **v10.30.6**. The catalog contains 185 built-in validators, 3 
 | `port` | validator | unsupported | — |  |
 | `postcode_iso3166_alpha2` | validator | unsupported | — |  |
 | `postcode_iso3166_alpha2_field` | validator | unsupported | — |  |
-| `printascii` | validator | unsupported | — |  |
+| `printascii` | validator | supported | matched |  |
 | `required` | validator | different | different | go-playground accepts an empty non-nil slice, valigo requires a non-empty slice; go-playground accepts a non-nil pointer to an empty string, valigo checks the pointed-to value |
 | `required_if` | validator | supported | not yet |  |
 | `required_unless` | validator | supported | not yet |  |
