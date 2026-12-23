@@ -1,0 +1,65 @@
+name: go-playground coverage PR
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'internal/tags/**'
+      - 'compat/go-playground/**'
+      - 'docs/features/tags-coverage.md'
+      - '.github/workflows/playground-coverage-pr.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: go-playground-coverage-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          cache-dependency-path: compat/go-playground/go.sum
+
+      - name: Generate the coverage matrix
+        continue-on-error: true
+        working-directory: compat/go-playground
+        run: go test ./... -run '^TestCoverageDocument$' -update
+
+      - name: Commit the matrix to the pull request
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/features/tags-coverage.md; then
+            echo "The coverage matrix is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/features/tags-coverage.md
+          git commit -m "docs: update go-playground tag coverage"
+          git push origin "HEAD:${HEAD_REF}"
+
+      - name: Check that the generated matrix is committed
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet -- docs/features/tags-coverage.md; then
+            echo "Run 'go test ./... -update' in compat/go-playground and commit docs/features/tags-coverage.md"
+            exit 1
+          fi
+
+      - name: Run compatibility tests
+        working-directory: compat/go-playground
+        run: go test -race ./...

@@ -1,0 +1,91 @@
+name: go-playground compatibility
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "go-playground/validator version, empty for latest"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: go-playground-compatibility
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          cache-dependency-path: compat/go-playground/go.sum
+
+      - name: Update the upstream version
+        working-directory: compat/go-playground
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${REQUESTED_VERSION:-latest}"
+          go get "github.com/go-playground/validator/v10@${version}"
+          go mod tidy
+
+      - name: Generate the coverage matrix
+        continue-on-error: true
+        working-directory: compat/go-playground
+        run: go test ./... -run '^TestCoverageDocument$' -update
+
+      - name: Check that an update is needed
+        id: changes
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "The compatibility catalog is already up to date"
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run compatibility tests
+        id: verify
+        if: steps.changes.outputs.update == 'true'
+        continue-on-error: true
+        working-directory: compat/go-playground
+        run: go test -race ./...
+
+      - name: Open an update PR
+        if: steps.changes.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          set -euo pipefail
+          version=$(cd compat/go-playground && go list -m -f '{{.Version}}' github.com/go-playground/validator/v10)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="chore/go-playground-compatibility-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git add compat/go-playground/go.mod compat/go-playground/go.sum docs/features/tags-coverage.md
+          git commit -m "build(deps): update go-playground compatibility catalog"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "build(deps): update go-playground compatibility catalog" \
+            --body "Automated update to ${version}. Compatibility tests: **${TEST_OUTCOME}**. Review the generated matrix and implement any new rules before merging. Workflow: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+      - name: Report differential failures
+        if: steps.verify.outcome == 'failure'
+        run: |
+          echo "The update PR was created, but differential tests failed"
+          exit 1
