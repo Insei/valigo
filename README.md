@@ -82,7 +82,7 @@ errs := v.ValidateTyped(ctx, &User{Name: "  Ann  ", Email: "ann.example.com", Ag
 // Only interval[18 - 120] is allowed (Age: 16)       code number.interval
 // Should be fulfilled (Tags[1]: )                    code string.required
 ```
-
+More examples at [insei.github.io/valigo](https://insei.github.io/valigo/)
 # Rules
 
 The configurator has `Field`, `Slice` and `Map` for the fields. The root `valigo` package is a catalog of built-in conversions, so an IDE can suggest them after `valigo.`. `As` applies a conversion, and a conversion that doesn't fit the field doesn't compile:
