@@ -16,7 +16,7 @@
         <link rel="prev" href="../fields/">
       
       
-        <link rel="next" href="../strings/">
+        <link rel="next" href="../tags-coverage/">
       
       
         
@@ -655,6 +655,8 @@
       
         
       
+        
+      
     
     
     
@@ -994,6 +996,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tags-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    go-playground tag coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1855,6 +1885,9 @@
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>Nick - Should contain only letters and digits - string.alphanumeric
 </span></code></pre></div>
 <h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
+<p>The <a href="../tags-coverage/">generated coverage matrix</a> tracks every built-in validator, alias and structural tag of the pinned upstream version, including differential test results.</p>
+<p>The <code>go-playground compatibility</code> workflow checks for a new upstream version every week, regenerates the matrix and opens a pull request. It can also be started manually with a specific version. The pull request contains the test outcome and requires review; new rules and semantic fixes are implemented separately.</p>
+<p>For pull requests that change the tag catalog or differential tests, the <code>go-playground coverage PR</code> workflow regenerates the matrix and commits it to the same branch. For pull requests from forks, contributors can run <code>go test ./... -update</code> in <code>compat/go-playground</code> and push the generated matrix because the workflow token is read-only there.</p>
 <table>
 <thead>
 <tr>
