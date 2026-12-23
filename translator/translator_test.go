@@ -2,6 +2,7 @@ package translator
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -53,6 +54,30 @@ func TestNewTranslator(t *testing.T) {
 
 	tr = New(WithStorage(&mockStorage{}), WithDefaultLang("fr"))
 	assert.NotNil(t, tr)
+}
+
+func TestDefaultTranslationsShared(t *testing.T) {
+	translators := make([]Translator, 16)
+	var wg sync.WaitGroup
+	for i := range translators {
+		wg.Go(func() { translators[i] = New() })
+	}
+	wg.Wait()
+
+	var storage StorageRO
+	for _, item := range translators {
+		tr := item.(*translator)
+		if storage == nil {
+			storage = tr.storage
+		} else {
+			assert.Same(t, storage, tr.storage)
+		}
+		assert.Equal(t, "Should be URL", tr.T(context.Background(), "validation:string:Should be URL"))
+	}
+	customStorage := &mockStorage{}
+	custom := New(WithStorage(customStorage)).(*translator)
+	assert.Same(t, customStorage, custom.storage)
+	assert.NotSame(t, storage, custom.storage)
 }
 
 func TestTranslatorErrorTKeepsPercent(t *testing.T) {

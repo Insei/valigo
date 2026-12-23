@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 )
 
 // Translator is a struct that handles translations.
@@ -47,10 +48,13 @@ func (t *translator) TParams(ctx context.Context, key string, args []any, params
 	return t.storage.Get(t.getLanguages(ctx), key, args...)
 }
 
+// defaultTranslations shares the immutable built-in catalog between default translators.
+var defaultTranslations = sync.OnceValue(func() StorageRO { return NewInMemStorage() })
+
 // New returns a new Translator instance with default settings.
 func New(opts ...Option) Translator {
 	t := &translator{
-		storage:               NewInMemStorage(),
+		storage:               defaultTranslations(),
 		getPreferredLanguages: GetPreferredLanguagesFromContext,
 		defaultLang:           "en",
 	}

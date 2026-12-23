@@ -2,6 +2,8 @@
 
 Messages are translated by a `translator.Translator`. The default one of `valigo.New` has the English, German, Spanish, French and Russian messages of the built-in rules, English is the default language.
 
+Default translators load the immutable built-in catalog once and share it. `NewInMemStorage` and `Embedded` create independent catalogs for custom translations.
+
 ## Locale keys
 
 The rules build messages by *locale keys*: `validation:string:Cannot be longer than %d characters`. The translator looks the key up in the languages of the context, then in the default language, and formats the found message with the arguments of the rule. A key without a translation is used as is: so the messages of [custom rules](custom.md) work without translations.

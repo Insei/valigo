@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/insei/fmap/v3"
@@ -718,6 +719,12 @@ var stringRules = map[string]func(c *str.BaseConfigurator) *str.BaseConfigurator
 	"hostname_rfc1123": (*str.BaseConfigurator).Hostname,
 	"alpha":            (*str.BaseConfigurator).Alpha,
 	"alphanum":         (*str.BaseConfigurator).Alphanumeric,
+	"alphaunicode":     (*str.BaseConfigurator).AlphaUnicode,
+	"alphanumunicode":  (*str.BaseConfigurator).AlphanumUnicode,
+	"alphaspace":       (*str.BaseConfigurator).AlphaSpace,
+	"alphanumspace":    (*str.BaseConfigurator).AlphanumSpace,
+	"multibyte":        (*str.BaseConfigurator).Multibyte,
+	"printascii":       (*str.BaseConfigurator).PrintASCII,
 	"number":           (*str.BaseConfigurator).Digits,
 	"numeric":          (*str.BaseConfigurator).Numeric,
 	"hexadecimal":      (*str.BaseConfigurator).Hexadecimal,
@@ -740,15 +747,23 @@ var stringRules = map[string]func(c *str.BaseConfigurator) *str.BaseConfigurator
 
 // stringParamRules are the string rules with a parameter.
 var stringParamRules = map[string]func(c *str.BaseConfigurator, param string) *str.BaseConfigurator{
-	"eq":             func(c *str.BaseConfigurator, v string) *str.BaseConfigurator { return c.AnyOf(v) },
-	"startswith":     (*str.BaseConfigurator).Prefix,
-	"endswith":       (*str.BaseConfigurator).Suffix,
-	"contains":       (*str.BaseConfigurator).Contains,
-	"startsnotwith":  (*str.BaseConfigurator).NotPrefix,
-	"endsnotwith":    (*str.BaseConfigurator).NotSuffix,
-	"excludes":       (*str.BaseConfigurator).Excludes,
-	"containsany":    (*str.BaseConfigurator).ContainsAny,
-	"excludesall":    (*str.BaseConfigurator).ExcludesAny,
+	"eq":            func(c *str.BaseConfigurator, v string) *str.BaseConfigurator { return c.AnyOf(v) },
+	"startswith":    (*str.BaseConfigurator).Prefix,
+	"endswith":      (*str.BaseConfigurator).Suffix,
+	"contains":      (*str.BaseConfigurator).Contains,
+	"startsnotwith": (*str.BaseConfigurator).NotPrefix,
+	"endsnotwith":   (*str.BaseConfigurator).NotSuffix,
+	"excludes":      (*str.BaseConfigurator).Excludes,
+	"containsany":   (*str.BaseConfigurator).ContainsAny,
+	"excludesall":   (*str.BaseConfigurator).ExcludesAny,
+	"containsrune": func(c *str.BaseConfigurator, param string) *str.BaseConfigurator {
+		char, _ := utf8.DecodeRuneInString(param)
+		return c.ContainsRune(char)
+	},
+	"excludesrune": func(c *str.BaseConfigurator, param string) *str.BaseConfigurator {
+		char, _ := utf8.DecodeRuneInString(param)
+		return c.ExcludesRune(char)
+	},
 	"eq_ignore_case": (*str.BaseConfigurator).EqualFold,
 	"datetime":       (*str.BaseConfigurator).Datetime,
 }

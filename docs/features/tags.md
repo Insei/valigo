@@ -74,8 +74,8 @@ For pull requests that change the tag catalog or differential tests, the `go-pla
 | all | `a\|b` | `Or`: one of the alternatives passes, the errors of the first one when none does |
 | strings | `min`, `max`, `len`, `gt`, `gte`, `lt`, `lte` | `MinRunes`, `MaxRunes`: the lengths in characters |
 | strings | `eq`, `ne`, `oneof=a b`, `eq_ignore_case` | `AnyOf`, `eq.NotEqual`, `AnyOf`, `EqualFold` |
-| strings | `contains`, `excludes`, `startswith`, `endswith`, `startsnotwith`, `endsnotwith`, `containsany`, `excludesall` | `Contains`, `Excludes`, `Prefix`, `Suffix`, `NotPrefix`, `NotSuffix`, `ContainsAny`, `ExcludesAny` |
-| strings | `alpha`, `alphanum`, `number`, `numeric`, `hexadecimal`, `ascii`, `lowercase`, `uppercase` | `Alpha`, `Alphanumeric`, `Digits`, `Numeric`, `Hexadecimal`, `ASCII`, `Lowercase`, `Uppercase` |
+| strings | `contains`, `excludes`, `startswith`, `endswith`, `startsnotwith`, `endsnotwith`, `containsany`, `excludesall`, `containsrune`, `excludesrune` | `Contains`, `Excludes`, `Prefix`, `Suffix`, `NotPrefix`, `NotSuffix`, `ContainsAny`, `ExcludesAny`, `ContainsRune`, `ExcludesRune` |
+| strings | `alpha`, `alphanum`, `alphaunicode`, `alphanumunicode`, `alphaspace`, `alphanumspace`, `multibyte`, `printascii`, `number`, `numeric`, `hexadecimal`, `ascii`, `lowercase`, `uppercase` | `Alpha`, `Alphanumeric`, `AlphaUnicode`, `AlphanumUnicode`, `AlphaSpace`, `AlphanumSpace`, `Multibyte`, `PrintASCII`, `Digits`, `Numeric`, `Hexadecimal`, `ASCII`, `Lowercase`, `Uppercase` |
 | strings | `email`, `url`, `http_url`, `uuid`, `ip`, `ipv4`, `ipv6`, `cidr`, `mac`, `hostname`, `hostname_rfc1123`, `e164` | `Email`, `URL`, `URL`, `UUID`, `IP`, `IPv4`, `IPv6`, `CIDR`, `MAC`, `Hostname`, `Hostname`, `E164` |
 | strings | `base64`, `base64url`, `json`, `semver`, `hexcolor`, `datetime=2006-01-02`, `iso3166_1_alpha2`, `iso4217`, `credit_card`, `luhn_checksum` | `Base64`, `Base64URL`, `JSON`, `Semver`, `HexColor`, `Datetime`, `CountryCode`, `CurrencyCode`, `CreditCard`, `Luhn` |
 | strings | `eqfield`, `nefield` | `EqualField`, `NotEqualField` |
@@ -100,7 +100,7 @@ These tags panic in `Configure`: a typo or an unsupported rule doesn't turn into
 |---|---|
 | `excluded_if`, `excluded_unless`, `excluded_with`, `excluded_with_all`, `excluded_without`, `excluded_without_all` | `b.When(cond).Field(&m.X).Custom(...)` that fails on a present value |
 | `eqcsfield`, `necsfield`, `gtcsfield`, `gtecsfield`, `ltcsfield`, `ltecsfield`, `fieldcontains`, `fieldexcludes` | the rules on other fields with the pointers to any field of the model, `EqualField(&m.Other.Field)`, or `b.Custom` |
-| `alphaunicode`, `alphanumunicode`, `boolean`, `containsrune`, `excludesrune`, `multibyte`, `printascii`, `ne_ignore_case`, `oneofci` | `Custom` or `Regexp` |
+| `boolean`, `ne_ignore_case`, `oneofci` | `Custom` or `Regexp` |
 | `uuid3`, `uuid4`, `uuid5`, `uuid_rfc4122`... , `ulid`, `cve` | `UUID` with `Custom` of the version, `Regexp` |
 | `uri`, `urn_rfc2141`, `url_encoded`, `datauri`, `fqdn`, `hostname_port`, `tcp_addr`, `udp_addr`, `unix_addr`, `ip_addr`... , `cidrv4`, `cidrv6` | `URL`, `Hostname`, `IP`, `CIDR` with `Custom`, or `Custom` with the parsers of the standard library |
 | `isbn`, `issn`, `bic`, `ssn`, `jwt`, `html`, `html_encoded`, `rgb`, `rgba`, `hsl`, `hsla`, `iscolor`, `md5`, `sha256`..., `btc_addr`, `eth_addr`, `mongodb`, `cron`, `timezone`, `bcp47_language_tag`, `iso3166_1_alpha3`, `iso3166_1_alpha_numeric`, `iso3166_2`, `iso4217_numeric`, `postcode_iso3166_alpha2` | `Custom` or `Regexp` |
