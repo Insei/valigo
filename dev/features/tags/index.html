@@ -1913,6 +1913,11 @@
 <td><code>Required</code> under the condition of the fields <code>F</code>, <code>G</code> of the same struct: their values, or their values are not zero</td>
 </tr>
 <tr>
+<td>strings, numbers, bool, <code>time.Time</code>, pointers, slices, maps</td>
+<td><code>excluded_if=F v</code>, <code>excluded_unless=F v</code>, <code>excluded_with=F G</code>, <code>excluded_with_all</code>, <code>excluded_without</code>, <code>excluded_without_all</code></td>
+<td><code>value.excluded</code>: the value must be zero under the condition; a pointer, slice or map must be nil</td>
+</tr>
+<tr>
 <td>all</td>
 <td><code>a\|b</code></td>
 <td><code>Or</code>: one of the alternatives passes, the errors of the first one when none does</td>
@@ -2005,6 +2010,7 @@
 </tbody>
 </table>
 <p>Pointers to the values have the rules of the values, a nil pointer is absent. The rules on fields and the conditions take the names of the fields of the same struct, or their nested fields <code>Inner.Field</code>. <code>0x2C</code> in a parameter is a comma, <code>0x7C</code> is a pipe, like in go-playground/validator.</p>
+<p>For <code>required_if</code> and <code>excluded_if</code>, every field-value pair must match. For <code>required_unless</code> and <code>excluded_unless</code>, any matching pair allows the value. The <code>with</code> and <code>without</code> conditions use any field, their <code>_all</code> variants use all fields. A non-nil pointer, slice or map is present even when its pointed-to value is zero or the collection is empty.</p>
 <h2 id="not-supported">Not supported<a class="headerlink" href="#not-supported" title="Permanent link">&para;</a></h2>
 <p>These tags panic in <code>Configure</code>: a typo or an unsupported rule doesn't turn into a missing check. Write their rules in code.</p>
 <table>
@@ -2015,10 +2021,6 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>excluded_if</code>, <code>excluded_unless</code>, <code>excluded_with</code>, <code>excluded_with_all</code>, <code>excluded_without</code>, <code>excluded_without_all</code></td>
-<td><code>b.When(cond).Field(&amp;m.X).Custom(...)</code> that fails on a present value</td>
-</tr>
 <tr>
 <td><code>eqcsfield</code>, <code>necsfield</code>, <code>gtcsfield</code>, <code>gtecsfield</code>, <code>ltcsfield</code>, <code>ltecsfield</code>, <code>fieldcontains</code>, <code>fieldexcludes</code></td>
 <td>the rules on other fields with the pointers to any field of the model, <code>EqualField(&amp;m.Other.Field)</code>, or <code>b.Custom</code></td>
@@ -2050,6 +2052,10 @@
 <tr>
 <td><code>dive</code> into the elements of slices of slices, of maps with other keys than strings, of maps of pointers and structs; <code>unique</code> of the slices of pointers and structs, <code>unique=Field</code></td>
 <td><code>Each</code>, <code>EachKey</code>, <code>EachValue</code> and <code>Custom</code> in code</td>
+</tr>
+<tr>
+<td><code>excluded_*</code> on struct values and interface fields; all conditional rules after <code>dive</code></td>
+<td><code>Custom</code> with a presence check in code</td>
 </tr>
 <tr>
 <td>the custom tags of <code>RegisterValidation</code>, the aliases of <code>RegisterAlias</code></td>
