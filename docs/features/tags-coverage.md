@@ -58,12 +58,12 @@ Upstream version: **v10.30.6**. The catalog contains 185 built-in validators, 3 
 | `eth_addr` | validator | unsupported | — |  |
 | `eth_addr_checksum` | validator | unsupported | — |  |
 | `eu_country_code` | alias | unsupported | — |  |
-| `excluded_if` | validator | unsupported | — |  |
-| `excluded_unless` | validator | unsupported | — |  |
-| `excluded_with` | validator | unsupported | — |  |
-| `excluded_with_all` | validator | unsupported | — |  |
-| `excluded_without` | validator | unsupported | — |  |
-| `excluded_without_all` | validator | unsupported | — |  |
+| `excluded_if` | validator | supported | matched |  |
+| `excluded_unless` | validator | supported | matched |  |
+| `excluded_with` | validator | supported | matched |  |
+| `excluded_with_all` | validator | supported | matched |  |
+| `excluded_without` | validator | supported | matched |  |
+| `excluded_without_all` | validator | supported | matched |  |
 | `excludes` | validator | supported | matched |  |
 | `excludesall` | validator | supported | matched |  |
 | `excludesrune` | validator | supported | matched |  |
@@ -156,8 +156,8 @@ Upstream version: **v10.30.6**. The catalog contains 185 built-in validators, 3 
 | `printascii` | validator | supported | matched |  |
 | `required` | validator | different | different | go-playground accepts an empty non-nil slice, valigo requires a non-empty slice; go-playground accepts a non-nil pointer to an empty string, valigo checks the pointed-to value |
 | `required_if` | validator | supported | not yet |  |
-| `required_unless` | validator | supported | not yet |  |
-| `required_with` | validator | supported | not yet |  |
+| `required_unless` | validator | supported | matched |  |
+| `required_with` | validator | supported | matched |  |
 | `required_with_all` | validator | supported | not yet |  |
 | `required_without` | validator | supported | not yet |  |
 | `required_without_all` | validator | supported | not yet |  |

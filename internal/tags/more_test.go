@@ -198,6 +198,17 @@ func TestMoreTagsErrors(t *testing.T) {
 		{"condition without fields", tagsOf[struct {
 			A string `validate:"required_with"`
 		}], `valigo: tag validate:"required_with" of field A: required_with needs the fields`},
+		{"excluded condition without fields", tagsOf[struct {
+			A string `validate:"excluded_with"`
+		}], `valigo: tag validate:"excluded_with" of field A: excluded_with needs the fields`},
+		{"excluded odd pairs", tagsOf[struct {
+			A string `validate:"excluded_if=B"`
+			B string
+		}], `valigo: tag validate:"excluded_if=B" of field A: excluded_if=B: the pairs of a field and a value expected`},
+		{"excluded struct value", tagsOf[struct {
+			A tagsAddress `validate:"excluded_with=B"`
+			B string
+		}], `valigo: tag validate:"excluded_with=B" of field A: excluded_with=B: the field A of type tags_test.tagsAddress can't be checked for presence`},
 		{"required struct", tagsOf[struct {
 			A tagsAddress `validate:"required_with=B"`
 			B string
@@ -215,7 +226,7 @@ func TestMoreTagsErrors(t *testing.T) {
 		{"struct condition", tagsOf[struct {
 			A string `validate:"required_with=B"`
 			B tagsAddress
-		}], `valigo: tag validate:"required_with=B" of field A: required_with=B: the field B of type tags_test.tagsAddress can't be a condition`},
+		}], `valigo: tag validate:"required_with=B" of field A: required_with=B: the field B of type tags_test.tagsAddress can't be checked for presence`},
 		{"slice value", tagsOf[struct {
 			A string `validate:"required_if=B x"`
 			B []string
@@ -236,6 +247,10 @@ func TestMoreTagsErrors(t *testing.T) {
 			A []string `validate:"dive,required_with=B"`
 			B string
 		}], `valigo: tag validate:"dive,required_with=B" of field A: required_with isn't supported for the elements`},
+		{"excluded condition of elements", tagsOf[struct {
+			A []string `validate:"dive,excluded_with=B"`
+			B string
+		}], `valigo: tag validate:"dive,excluded_with=B" of field A: excluded_with isn't supported for the elements`},
 		{"keys without endkeys", tagsOf[struct {
 			A map[string]string `validate:"dive,keys,alpha"`
 		}], `valigo: tag validate:"dive,keys,alpha" of field A: keys without endkeys`},

@@ -190,8 +190,7 @@ func (t tagContext) apply(rules []tagRule) error {
 	return kind.value(t, ptr, rules)
 }
 
-// conditions applies the conditional rules required_if, required_unless, required_with, required_with_all,
-// required_without and required_without_all, and returns the other rules.
+// conditions applies the conditional required_* and excluded_* rules and returns the other rules.
 func (t tagContext) conditions(rules []tagRule) ([]tagRule, error) {
 	var rest []tagRule
 	for i, r := range rules {
@@ -199,13 +198,21 @@ func (t tagContext) conditions(rules []tagRule) ([]tagRule, error) {
 			// the rules of the elements, the conditions of the elements are checked by the elements
 			return append(rest, rules[i:]...), nil
 		}
-		if !strings.HasPrefix(r.name, "required_") {
+		required := strings.HasPrefix(r.name, "required_")
+		excluded := strings.HasPrefix(r.name, "excluded_")
+		if !required && !excluded {
 			rest = append(rest, r)
 			continue
 		}
 		cond, err := t.condition(r)
 		if err != nil {
 			return nil, err
+		}
+		if excluded {
+			if err := t.exclude(r, cond); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		// the conditional rules aren't described in JSON Schema
 		conditional := t
@@ -217,6 +224,28 @@ func (t tagContext) conditions(rules []tagRule) ([]tagRule, error) {
 	return rest, nil
 }
 
+// exclude adds a rule that requires the zero value of the field when cond is true.
+func (t tagContext) exclude(r tagRule, cond func(obj any) bool) error {
+	present, err := presentOf(t.field)
+	if err != nil {
+		return fmt.Errorf("%s=%s: %w", r.name, r.param, err)
+	}
+	field := t.field
+	deref := field.GetType().Kind() == reflect.Pointer
+	msg := shared.M("value.excluded", valueExcludedKey)
+	t.add(func(ctx context.Context, h shared.Helper, obj any, errs []shared.Error) []shared.Error {
+		if !cond(obj) || !present(obj) {
+			return errs
+		}
+		value := field.Get(obj)
+		if deref {
+			value = reflect.ValueOf(value).Elem().Interface()
+		}
+		return append(errs, msg.Error(ctx, h, field, value))
+	})
+	return nil
+}
+
 // condition returns the condition of a conditional rule by the values of the fields of its parameter.
 func (t tagContext) condition(r tagRule) (func(obj any) bool, error) {
 	params := strings.Fields(r.param)
@@ -224,7 +253,7 @@ func (t tagContext) condition(r tagRule) (func(obj any) bool, error) {
 		return nil, fmt.Errorf("%s needs the fields", r.name)
 	}
 	switch r.name {
-	case "required_if", "required_unless":
+	case "required_if", "required_unless", "excluded_if", "excluded_unless":
 		if len(params)%2 != 0 {
 			return nil, fmt.Errorf("%s=%s: the pairs of a field and a value expected", r.name, r.param)
 		}
@@ -248,11 +277,19 @@ func (t tagContext) condition(r tagRule) (func(obj any) bool, error) {
 			}
 			return true
 		}
-		if r.name == "required_if" {
+		if strings.HasSuffix(r.name, "_if") {
 			return all, nil
 		}
-		return func(obj any) bool { return !all(obj) }, nil
-	case "required_with", "required_with_all", "required_without", "required_without_all":
+		return func(obj any) bool {
+			for _, eq := range equals {
+				if eq(obj) {
+					return false
+				}
+			}
+			return true
+		}, nil
+	case "required_with", "required_with_all", "required_without", "required_without_all",
+		"excluded_with", "excluded_with_all", "excluded_without", "excluded_without_all":
 		var presents []func(obj any) bool
 		for _, p := range params {
 			other, err := t.other(r, p)
@@ -266,7 +303,7 @@ func (t tagContext) condition(r tagRule) (func(obj any) bool, error) {
 			presents = append(presents, present)
 		}
 		// with: any is present, with_all: all are present, without: any is absent, without_all: all are absent
-		want, all := !strings.HasPrefix(r.name, "required_without"), strings.HasSuffix(r.name, "_all")
+		want, all := !strings.Contains(r.name, "_without"), strings.HasSuffix(r.name, "_all")
 		return func(obj any) bool {
 			for _, present := range presents {
 				if present(obj) != want && all {
@@ -282,7 +319,7 @@ func (t tagContext) condition(r tagRule) (func(obj any) bool, error) {
 	return nil, unsupported(r)
 }
 
-// presentOf returns whether the value of the field isn't zero: not nil, not empty, not the zero value.
+// presentOf returns whether a field is present: a non-nil pointer, slice or map, or a non-zero value.
 func presentOf(field fmap.Field) (func(obj any) bool, error) {
 	typ := field.GetType()
 	switch typ.Kind() {
@@ -291,18 +328,18 @@ func presentOf(field fmap.Field) (func(obj any) bool, error) {
 		return func(obj any) bool { p := get(obj); return p != nil && *p != nil }, nil
 	case reflect.Slice:
 		get := shared.Getter[[]struct{}](field)
-		return func(obj any) bool { p := get(obj); return p != nil && len(*p) > 0 }, nil
+		return func(obj any) bool { p := get(obj); return p != nil && *p != nil }, nil
 	case reflect.Map:
-		// only the length is read, the type of the elements doesn't matter
+		// only nil-ness is read, the types of the keys and the elements don't matter
 		get := shared.Getter[map[struct{}]struct{}](field)
-		return func(obj any) bool { p := get(obj); return p != nil && len(*p) > 0 }, nil
+		return func(obj any) bool { p := get(obj); return p != nil && *p != nil }, nil
 	}
 	kind, ok := kinds[typ.Kind()]
 	if typ == timeType {
 		kind, ok = timeTags, true
 	}
 	if !ok {
-		return nil, fmt.Errorf("the field %s of type %s can't be a condition", field.GetStructPath(), typ)
+		return nil, fmt.Errorf("the field %s of type %s can't be checked for presence", field.GetStructPath(), typ)
 	}
 	return kind.present(field), nil
 }
@@ -338,6 +375,7 @@ func (t tagContext) structRules(ptr bool, rules []tagRule) error {
 
 const (
 	valueRequiredKey = "validation:value:Should be fulfilled"
+	valueExcludedKey = "validation:value:Should be empty"
 	sliceRequiredKey = "validation:slice:Should be fulfilled"
 	sliceMaxLenKey   = "validation:slice:Cannot contain more than %d elements"
 	sliceMinLenKey   = "validation:slice:Cannot contain less than %d elements"
@@ -655,7 +693,7 @@ func (k typedTags[V]) applyValue(t tagContext, f *shared.Field[V], optional bool
 			var zero V
 			f = f.When(func(_ context.Context, v V) bool { return v != zero })
 		case r.name == "omitnil":
-		case strings.HasPrefix(r.name, "required_") && t.elem:
+		case (strings.HasPrefix(r.name, "required_") || strings.HasPrefix(r.name, "excluded_")) && t.elem:
 			return fmt.Errorf("%s isn't supported for the elements", r.name)
 		case ok:
 			var err error
