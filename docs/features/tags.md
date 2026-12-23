@@ -60,6 +60,12 @@ Nick - Should contain only letters and digits - string.alphanumeric
 
 ## Rules
 
+The [generated coverage matrix](tags-coverage.md) tracks every built-in validator, alias and structural tag of the pinned upstream version, including differential test results.
+
+The `go-playground compatibility` workflow checks for a new upstream version every week, regenerates the matrix and opens a pull request. It can also be started manually with a specific version. The pull request contains the test outcome and requires review; new rules and semantic fixes are implemented separately.
+
+For pull requests that change the tag catalog or differential tests, the `go-playground coverage PR` workflow regenerates the matrix and commits it to the same branch. For pull requests from forks, contributors can run `go test ./... -update` in `compat/go-playground` and push the generated matrix because the workflow token is read-only there.
+
 | Fields | Tags of go-playground/validator | Rules of valigo |
 |---|---|---|
 | all | `required` | `Required`: a string is not empty, a number is not zero, a bool is `true`, a slice and a map have elements, a pointer is not nil |
