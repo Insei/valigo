@@ -24,6 +24,7 @@ type differentialCase struct {
 	valid      any
 	invalid    any
 	difference string
+	object     bool
 }
 
 func ruleName(tag string) string {
@@ -44,7 +45,73 @@ func floatCase(tag string, valid, invalid float64) differentialCase {
 	return differentialCase{name: tag + "/float64", rule: ruleName(tag), tag: tag, typ: reflect.TypeFor[float64](), valid: valid, invalid: invalid}
 }
 
+func objectCase(rule, name string, valid, invalid any) differentialCase {
+	return differentialCase{name: rule + "/" + name, rule: rule, valid: valid, invalid: invalid, object: true}
+}
+
 var emptyString string
+
+type excludedIfModel struct {
+	Value  string `validate:"excluded_if=First yes Second true"`
+	First  string
+	Second string
+}
+
+type excludedUnlessModel struct {
+	Value  string `validate:"excluded_unless=First yes Second true"`
+	First  string
+	Second string
+}
+
+type excludedWithModel struct {
+	Value  string `validate:"excluded_with=First Second"`
+	First  string
+	Second string
+}
+
+type excludedWithAllModel struct {
+	Value  string `validate:"excluded_with_all=First Second"`
+	First  string
+	Second string
+}
+
+type excludedWithoutModel struct {
+	Value  string `validate:"excluded_without=First Second"`
+	First  string
+	Second string
+}
+
+type excludedWithoutAllModel struct {
+	Value  string `validate:"excluded_without_all=First Second"`
+	First  string
+	Second string
+}
+
+type excludedPointerModel struct {
+	Value *string `validate:"excluded_with=Other"`
+	Other string
+}
+
+type excludedSliceModel struct {
+	Value []string `validate:"excluded_with=Other"`
+	Other string
+}
+
+type excludedMapModel struct {
+	Value map[string]string `validate:"excluded_with=Other"`
+	Other string
+}
+
+type requiredUnlessModel struct {
+	Value  string `validate:"required_unless=First yes Second true"`
+	First  string
+	Second string
+}
+
+type requiredWithSliceModel struct {
+	Value string `validate:"required_with=Other"`
+	Other []string
+}
 
 var differentialCases = []differentialCase{
 	stringCase("required", "x", ""),
@@ -59,6 +126,28 @@ var differentialCases = []differentialCase{
 		difference: "go-playground accepts a non-nil pointer to an empty string, valigo checks the pointed-to value",
 	},
 	{name: "required/bool", rule: "required", tag: "required", typ: reflect.TypeFor[bool](), valid: true, invalid: false},
+	objectCase("required_unless", "any matching pair",
+		requiredUnlessModel{First: "yes", Second: "no"}, requiredUnlessModel{First: "no", Second: "no"}),
+	objectCase("required_with", "non-nil empty condition slice",
+		requiredWithSliceModel{Value: "x", Other: []string{}}, requiredWithSliceModel{Other: []string{}}),
+	objectCase("excluded_if", "strings",
+		excludedIfModel{Value: "x", First: "yes", Second: "no"}, excludedIfModel{Value: "x", First: "yes", Second: "true"}),
+	objectCase("excluded_unless", "strings",
+		excludedUnlessModel{Value: "x", First: "yes", Second: "no"}, excludedUnlessModel{Value: "x", First: "no", Second: "no"}),
+	objectCase("excluded_with", "strings",
+		excludedWithModel{Value: "x"}, excludedWithModel{Value: "x", First: "yes"}),
+	objectCase("excluded_with_all", "strings",
+		excludedWithAllModel{Value: "x", First: "yes"}, excludedWithAllModel{Value: "x", First: "yes", Second: "yes"}),
+	objectCase("excluded_without", "strings",
+		excludedWithoutModel{Value: "x", First: "yes", Second: "yes"}, excludedWithoutModel{Value: "x", First: "yes"}),
+	objectCase("excluded_without_all", "strings",
+		excludedWithoutAllModel{Value: "x", First: "yes"}, excludedWithoutAllModel{Value: "x"}),
+	objectCase("excluded_with", "non-nil pointer to empty string",
+		excludedPointerModel{Other: "x"}, excludedPointerModel{Value: &emptyString, Other: "x"}),
+	objectCase("excluded_with", "non-nil empty slice",
+		excludedSliceModel{Other: "x"}, excludedSliceModel{Value: []string{}, Other: "x"}),
+	objectCase("excluded_with", "non-nil empty map",
+		excludedMapModel{Other: "x"}, excludedMapModel{Value: map[string]string{}, Other: "x"}),
 	stringCase("omitempty,email", "", "invalid"),
 	stringCase("min=2", "ab", "a"),
 	stringCase("max=2", "ab", "abc"),
@@ -148,11 +237,20 @@ func TestDifferential(t *testing.T) {
 				valid bool
 			}{{"valid", test.valid, true}, {"invalid", test.invalid, false}} {
 				t.Run(fixture.name, func(t *testing.T) {
-					typ := reflect.StructOf([]reflect.StructField{{
-						Name: "Value", Type: test.typ, Tag: reflect.StructTag(`validate:"` + test.tag + `"`),
-					}})
+					typ := test.typ
+					if test.object {
+						typ = reflect.TypeOf(fixture.value)
+					} else {
+						typ = reflect.StructOf([]reflect.StructField{{
+							Name: "Value", Type: test.typ, Tag: reflect.StructTag(`validate:"` + test.tag + `"`),
+						}})
+					}
 					obj := reflect.New(typ)
-					obj.Elem().Field(0).Set(reflect.ValueOf(fixture.value))
+					if test.object {
+						obj.Elem().Set(reflect.ValueOf(fixture.value))
+					} else {
+						obj.Elem().Field(0).Set(reflect.ValueOf(fixture.value))
+					}
 					upstreamErr := upstream.Struct(obj.Interface())
 					if upstreamValid := upstreamErr == nil; upstreamValid != fixture.valid {
 						t.Fatalf("incorrect upstream fixture: valid=%v, error=%v", fixture.valid, upstreamErr)

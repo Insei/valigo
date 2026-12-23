@@ -71,6 +71,7 @@ For pull requests that change the tag catalog or differential tests, the `go-pla
 | all | `required` | `Required`: a string is not empty, a number is not zero, a bool is `true`, a slice and a map have elements, a pointer is not nil |
 | all | `omitempty`, `omitnil` | the next rules are skipped for the zero value; a nil pointer is absent anyway |
 | all | `required_if=F v`, `required_unless=F v`, `required_with=F G`, `required_with_all`, `required_without`, `required_without_all` | `Required` under the condition of the fields `F`, `G` of the same struct: their values, or their values are not zero |
+| strings, numbers, bool, `time.Time`, pointers, slices, maps | `excluded_if=F v`, `excluded_unless=F v`, `excluded_with=F G`, `excluded_with_all`, `excluded_without`, `excluded_without_all` | `value.excluded`: the value must be zero under the condition; a pointer, slice or map must be nil |
 | all | `a\|b` | `Or`: one of the alternatives passes, the errors of the first one when none does |
 | strings | `min`, `max`, `len`, `gt`, `gte`, `lt`, `lte` | `MinRunes`, `MaxRunes`: the lengths in characters |
 | strings | `eq`, `ne`, `oneof=a b`, `eq_ignore_case` | `AnyOf`, `eq.NotEqual`, `AnyOf`, `EqualFold` |
@@ -92,13 +93,14 @@ For pull requests that change the tag catalog or differential tests, the `go-pla
 
 Pointers to the values have the rules of the values, a nil pointer is absent. The rules on fields and the conditions take the names of the fields of the same struct, or their nested fields `Inner.Field`. `0x2C` in a parameter is a comma, `0x7C` is a pipe, like in go-playground/validator.
 
+For `required_if` and `excluded_if`, every field-value pair must match. For `required_unless` and `excluded_unless`, any matching pair allows the value. The `with` and `without` conditions use any field, their `_all` variants use all fields. A non-nil pointer, slice or map is present even when its pointed-to value is zero or the collection is empty.
+
 ## Not supported
 
 These tags panic in `Configure`: a typo or an unsupported rule doesn't turn into a missing check. Write their rules in code.
 
 | Tags | In code |
 |---|---|
-| `excluded_if`, `excluded_unless`, `excluded_with`, `excluded_with_all`, `excluded_without`, `excluded_without_all` | `b.When(cond).Field(&m.X).Custom(...)` that fails on a present value |
 | `eqcsfield`, `necsfield`, `gtcsfield`, `gtecsfield`, `ltcsfield`, `ltecsfield`, `fieldcontains`, `fieldexcludes` | the rules on other fields with the pointers to any field of the model, `EqualField(&m.Other.Field)`, or `b.Custom` |
 | `boolean`, `ne_ignore_case`, `oneofci` | `Custom` or `Regexp` |
 | `uuid3`, `uuid4`, `uuid5`, `uuid_rfc4122`... , `ulid`, `cve` | `UUID` with `Custom` of the version, `Regexp` |
@@ -107,6 +109,7 @@ These tags panic in `Configure`: a typo or an unsupported rule doesn't turn into
 | `dir`, `dirpath`, `file`, `filepath`, `image` | `Custom`: valigo doesn't touch the file system |
 | `isdefault`, `omitzero`, `structonly`, `nostructlevel`, `skip_unless` | `When` and `Custom` |
 | `dive` into the elements of slices of slices, of maps with other keys than strings, of maps of pointers and structs; `unique` of the slices of pointers and structs, `unique=Field` | `Each`, `EachKey`, `EachValue` and `Custom` in code |
+| `excluded_*` on struct values and interface fields; all conditional rules after `dive` | `Custom` with a presence check in code |
 | the custom tags of `RegisterValidation`, the aliases of `RegisterAlias` | the rules of the type in code, see [Your types](conversions.md#your-types) |
 
 ## Differences from go-playground/validator
