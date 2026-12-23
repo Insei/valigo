@@ -1921,6 +1921,11 @@
 <td>Should contain any of the characters %s, Cannot contain the characters %s</td>
 </tr>
 <tr>
+<td><code>ContainsRune(r)</code>, <code>ExcludesRune(r)</code></td>
+<td>the value doesn't contain / contains the rune <code>r</code></td>
+<td>Should contain the character %s, Cannot contain the character %s</td>
+</tr>
+<tr>
 <td><code>Regexp(re, opts...)</code></td>
 <td>the value doesn't match <code>re</code></td>
 <td>Doesn't match required regexp pattern</td>
@@ -1959,6 +1964,36 @@
 <td><code>Alpha()</code></td>
 <td>the value is empty or has characters other than ASCII letters</td>
 <td>Should contain only letters</td>
+</tr>
+<tr>
+<td><code>AlphaUnicode()</code></td>
+<td>the value is empty or has characters other than Unicode letters</td>
+<td>Should contain only Unicode letters</td>
+</tr>
+<tr>
+<td><code>AlphanumUnicode()</code></td>
+<td>the value is empty or has characters other than Unicode letters and numbers</td>
+<td>Should contain only Unicode letters and numbers</td>
+</tr>
+<tr>
+<td><code>AlphaSpace()</code></td>
+<td>the value is empty or has characters other than ASCII letters and spaces</td>
+<td>Should contain only ASCII letters and spaces</td>
+</tr>
+<tr>
+<td><code>AlphanumSpace()</code></td>
+<td>the value is empty or has characters other than ASCII letters, digits and spaces</td>
+<td>Should contain only ASCII letters, digits and spaces</td>
+</tr>
+<tr>
+<td><code>Multibyte()</code></td>
+<td>the non-empty value has only ASCII characters; an empty value is valid</td>
+<td>Should contain a multibyte character</td>
+</tr>
+<tr>
+<td><code>PrintASCII()</code></td>
+<td>the value has characters outside the printable ASCII range from space to tilde; an empty value is valid</td>
+<td>Should contain only printable ASCII characters</td>
 </tr>
 <tr>
 <td><code>Digits()</code></td>
